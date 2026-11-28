@@ -194,5 +194,20 @@ test('summarizeBuildingProximity: 30m以内の建物を警告し、チェック�
   assert.equal(unknown.visible, true);
   assert.equal(unknown.level, 'unknown');
   assert.equal(unknown.count, 0);
+  assert.match(unknown.title, /判定できませんでした/);
   assert.match(unknown.text, /判定（OSM）を完了できませんでした/);
+
+  // 一部未確認でも、検知済みの件数・最寄り距離は捨てない（ワンタップ導線も残す）。
+  const unknownPartial = summarizeBuildingProximity(
+    { nearby_buildings_30m_count: 4, nearest_building_30m_m: 6.4,
+      buildings_30m_unknown: true },
+    false
+  );
+  assert.equal(unknownPartial.visible, true);
+  assert.equal(unknownPartial.level, 'unknown');
+  assert.equal(unknownPartial.count, 4);
+  assert.equal(unknownPartial.nearest, 6);
+  assert.match(unknownPartial.title, /一部未確認/);
+  assert.match(unknownPartial.text, /建物4件/);
+  assert.match(unknownPartial.text, /最寄り約6m/);
 });

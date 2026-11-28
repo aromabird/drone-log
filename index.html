@@ -2077,14 +2077,26 @@ function summarizeBuildingProximity(result, within30mChecked) {
   }
 
   if (r.buildings_30m_unknown === true) {
+    var unknownDistanceText = nearest === null ? '' : '（最寄り約' + nearest + 'm）';
+    var unknownTitle = count > 0
+      ? '⚠️ 半径30m以内に建物を検知（一部未確認）'
+      : '⚠️ 30m以内の建物を判定できませんでした';
+    var unknownText = count > 0
+      ? '半径30m以内に建物' + count + '件' + unknownDistanceText +
+        'を検知しました。OSMのrelation建物など一部を確認できていないため、' +
+        '現地・ストリートビューで離隔距離を確認し、必要なら「人または物件から30m未満」をチェックしてください。'
+      : '建物の自動判定（OSM）を完了できませんでした。現地・ストリートビューで建物との離隔距離を確認し、必要なら「人または物件から30m未満」をチェックしてください。';
+    if (checked) {
+      unknownText += '「人または物件から30m未満」はチェック済みです。';
+    }
     return {
       visible: true,
       level: 'unknown',
-      count: 0,
-      nearest: null,
+      count: count,
+      nearest: nearest,
       checked: checked,
-      title: '⚠️ 30m以内の建物を判定できませんでした',
-      text: '建物の自動判定（OSM）を完了できませんでした。現地・ストリートビューで建物との離隔距離を確認し、必要なら「人または物件から30m未満」をチェックしてください。'
+      title: unknownTitle,
+      text: unknownText
     };
   }
 
@@ -7179,8 +7191,9 @@ function renderInfraBuildingWarning() {
   }
 
   if (button) {
-    button.classList.toggle('hidden',
-      !(summary.level === 'warn' && summary.checked === false));
+    // warn（30m以内を検知・未チェック）と unknown（一部未確認・未チェック）の
+    // どちらでもワンタップ ON を出す。チェック済みなら不要。
+    button.classList.toggle('hidden', summary.checked === true);
   }
 }
 

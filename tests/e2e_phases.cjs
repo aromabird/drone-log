@@ -173,7 +173,7 @@ function pageStubs(seed) {
       return json({ ok: true, record: body });
     }
     if (url.indexOf('/api/check-infrastructure') !== -1) {
-      return json({
+      return json(window.__testInfra || {
         power_risk_detected: false,
         towers_count: 0,
         lines_count: 0,
@@ -343,6 +343,58 @@ async function main() {
       if (toastRoot) toastRoot.innerHTML = '';
     });
     console.log('3c) 30m以内の建物警告 + ワンタップON OK');
+
+    // OSM API フォールバック等で一部未確認でも、検知済み件数とワンタップ導線を残す
+    await page.evaluate(() => {
+      window.__testInfra = {
+        power_risk_detected: false,
+        towers_count: 0,
+        lines_count: 0,
+        nearby_buildings_30m_count: 4,
+        nearest_building_30m_m: 6,
+        buildings_30m_unknown: true,
+        message: '周辺インフラの一部が未確認です',
+        sun_times: { sunrise: '06:20', sunset: '16:31',
+          is_night: false, is_twilight_margin: true }
+      };
+      document.querySelector('#btn-infra-check').click();
+    });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#infra-building-title');
+      return !!(el && el.textContent.indexOf('一部未確認') !== -1);
+    });
+    const partialTitle = await page.$eval('#infra-building-title', (el) => el.textContent);
+    assert(partialTitle.indexOf('建物を検知') !== -1,
+      '一部未確認の建物警告タイトルが不正: ' + partialTitle);
+    const partialDetail = await page.$eval('#infra-building-detail', (el) => el.textContent);
+    assert(partialDetail.indexOf('建物4件') !== -1 && partialDetail.indexOf('最寄り約6m') !== -1,
+      '一部未確認でも検知済み件数・距離を表示していません: ' + partialDetail);
+    const partialButtonVisible = await page.$eval('#btn-enable-within30m',
+      (el) => !el.classList.contains('hidden'));
+    assert(partialButtonVisible, '一部未確認のときにワンタップボタンが表示されません');
+    const partialChecked = await page.$eval(
+      '#specific-flags input[data-key="within30m"]', (el) => el.checked);
+    assert(partialChecked === false, '一部未確認だけで30m未満が自動ONになっています');
+
+    await page.evaluate(() => document.querySelector('#btn-enable-within30m').click());
+    await page.waitForFunction(() =>
+      document.querySelector('#specific-flags input[data-key="within30m"]').checked === true);
+    const partialDetailChecked = await page.$eval('#infra-building-detail', (el) => el.textContent);
+    assert(partialDetailChecked.indexOf('チェック済み') !== -1,
+      '一部未確認のワンタップ後にチェック済み表示がありません');
+    const partialButtonHidden = await page.$eval('#btn-enable-within30m',
+      (el) => el.classList.contains('hidden'));
+    assert(partialButtonHidden, '一部未確認のチェック後もワンタップボタンが残っています');
+
+    // 後続ステップへ影響させないよう戻す
+    await page.evaluate(() => {
+      const input = document.querySelector('#specific-flags input[data-key="within30m"]');
+      if (input && input.checked) input.click();
+      window.__testInfra = null;
+      const toastRoot = document.querySelector('#toast');
+      if (toastRoot) toastRoot.innerHTML = '';
+    });
+    console.log('3d) 一部未確認でも建物件数 + ワンタップON OK');
 
     // 夜間のレスポンスでは「夜間飛行」を片方向（ONのみ）で自動反映する
     await page.evaluate(() => {
