@@ -282,6 +282,7 @@
               </button>
               <p id="geo-status" role="status" aria-live="polite" class="text-xs leading-snug text-slate-500"></p>
               <p id="gps-meta" class="action-meta" role="status" aria-live="polite"></p>
+              <p id="geo-fallback-warning" role="alert" class="mt-1 hidden rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-semibold leading-snug text-amber-900"></p>
               <p id="takeoff-summary" class="hidden rounded-xl bg-slate-50 px-3 py-2 text-sm font-semibold leading-snug text-slate-700 ring-1 ring-slate-200"></p>
               <!-- 手動入力は「必要なときだけ」展開する（既定は折りたたみ） -->
               <details id="takeoff-manual" class="rounded-xl border border-dashed border-slate-300 bg-slate-50">
@@ -413,11 +414,20 @@
                 <i class="fas fa-map-location-dot" aria-hidden="true"></i>周辺マップ
               </p>
               <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">国土地理院</span>
-              <div class="ml-auto flex gap-1" role="group" aria-label="地図の種類">
-                <button type="button" id="env-map-photo" data-layer="photo" aria-pressed="true"
-                        class="min-h-[36px] rounded-md px-2 text-xs font-bold ring-1 ring-slate-200">空中写真</button>
-                <button type="button" id="env-map-pale" data-layer="pale" aria-pressed="false"
-                        class="min-h-[36px] rounded-md px-2 text-xs font-bold ring-1 ring-slate-200">淡色地図</button>
+              <div class="ml-auto flex flex-wrap items-center justify-end gap-1">
+                <div class="flex gap-1" role="group" aria-label="地図の種類">
+                  <button type="button" id="env-map-photo" data-layer="photo" aria-pressed="true"
+                          class="min-h-[36px] rounded-md px-2 text-xs font-bold ring-1 ring-slate-200">空中写真</button>
+                  <button type="button" id="env-map-pale" data-layer="pale" aria-pressed="false"
+                          class="min-h-[36px] rounded-md px-2 text-xs font-bold ring-1 ring-slate-200">淡色地図</button>
+                </div>
+                <div class="flex items-center gap-1" role="group" aria-label="地図の拡大縮小">
+                  <button type="button" id="env-map-zoom-out" aria-label="地図を縮小"
+                          class="min-h-[36px] w-9 rounded-md bg-white text-sm font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">−</button>
+                  <span id="env-map-zoom-level" class="num min-w-[2.6rem] text-center text-xs font-bold text-slate-600">z16</span>
+                  <button type="button" id="env-map-zoom-in" aria-label="地図を拡大"
+                          class="min-h-[36px] w-9 rounded-md bg-white text-sm font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40">＋</button>
+                </div>
               </div>
             </div>
             <div id="env-map" class="relative mt-2 overflow-hidden rounded-lg bg-slate-200" style="height: 220px"
@@ -431,10 +441,11 @@
                 </span>
               </div>
               <span id="env-map-label" class="pointer-events-none absolute left-1 top-1 rounded bg-white/85 px-1.5 py-0.5 text-xs font-semibold text-slate-600"></span>
+              <span id="env-map-note" class="pointer-events-none absolute bottom-1 left-1 hidden max-w-[78%] rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold leading-snug text-amber-800"></span>
               <span class="pointer-events-none absolute bottom-1 right-1 rounded bg-white/85 px-1.5 py-0.5 text-xs text-slate-500">地理院タイル</span>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-              この地図を画像としてAIに送り、地形・道路・建物・鉄塔/送電線などの見え方を診断に反映します。
+              この地図を画像としてAIに送り、地形・道路・建物・鉄塔/送電線などの見え方を診断に反映します。＋/−で拡大縮小できます（地域により地図データの上限があります）。
             </p>
           </div>
 
@@ -465,6 +476,15 @@
                 </button>
                 <p id="ai-meta" class="action-meta sm:col-span-2" role="status" aria-live="polite"></p>
               </div>
+              <div class="mt-2 rounded-lg border border-brand-200 bg-white p-2">
+                <button type="button" id="btn-ai-streetview"
+                        class="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-sm font-bold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
+                  <i class="fas fa-street-view" aria-hidden="true"></i>ストリートビューで周辺を確認
+                </button>
+                <p class="mt-1 text-[11px] leading-snug text-slate-500">
+                  電線・架空線・電柱／建物の密集・30m距離／歩行者・車両／離着陸・緊急着陸スペースを確認（撮影時期に注意）
+                </p>
+              </div>
               <button type="button" id="btn-ai-conditions" data-busy-label="診断中…"
                       class="mt-2 inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-60">
                 周辺情報のみでAI診断（地図・写真なし）
@@ -478,6 +498,9 @@
                 <p id="ai-source" class="text-sm text-slate-500"></p>
                 <p id="ai-summary" class="whitespace-pre-line text-sm leading-relaxed text-slate-700"></p>
               </div>
+              <p id="ai-disclaimer" class="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-snug text-amber-900 ring-1 ring-amber-200">
+                AI診断は事前確認の補助です。地図・ストリートビューは撮影時期が古い場合があり、現況と異なることがあります。最終的な安全確認・現地目視は操縦者が行ってください。
+              </p>
             </div>
           </div>
         </section>
@@ -520,14 +543,36 @@
               <div id="infra-result" class="mt-2 hidden rounded-lg border p-3" role="status" aria-live="polite" aria-atomic="true">
                 <p id="infra-title" class="text-base font-bold"></p>
                 <p id="infra-message" class="mt-1 text-sm leading-relaxed"></p>
+                <p id="infra-airspace-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">空域（法令上の特定飛行）</p>
                 <p id="infra-legal" class="mt-1 text-sm font-semibold"></p>
                 <p id="infra-category" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold"></p>
                 <p id="infra-detail" class="num mt-1 text-sm font-semibold"></p>
                 <p id="infra-sun" class="num mt-1 text-sm text-slate-600"></p>
+                <p id="infra-ground-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">地上・周辺リスク（要現地・事前確認）</p>
+                <p id="infra-ground-note" class="mt-1 text-sm leading-relaxed"></p>
+              </div>
+
+              <div id="ground-risk-card" class="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2.5">
+                <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-900">
+                  <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                  地上・周辺リスクの確認（30m距離）
+                  <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">要現地・事前確認</span>
+                </p>
+                <p class="mt-1 text-[11px] font-semibold leading-snug text-amber-900/80">
+                  自動判定は空域（DID・空港等）とOSM上の鉄塔・送電線のみです。下記の現地確認が済むまで「要現地・事前確認」です。
+                </p>
+                <ul class="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-700">
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>人・第三者の物件から<b>30m以上</b>離れているか（30m未満は特定飛行＝カテゴリーⅡB以上。許可・承認または立入管理措置が必要）</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>配電線・架空線・電柱・アンテナ（OSMや地図に載らないものが多い）</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>建物・家屋・道路・駐車場・車両の密集（DID外・カテゴリーⅠでも30m未満のおそれ）</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>歩行者・自転車・車両の通行、イベント等の有無</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>離着陸スペース・緊急着陸地点・退避経路</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>ストリートビュー・航空写真は撮影時期が古い可能性があるため、現地目視も行う</span></li>
+                </ul>
               </div>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-              判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。
+              判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。地上・周辺リスク（30m距離など）は自動判定の対象外のため、現地・ストリートビューで確認してください。
             </p>
           </div>
 
@@ -1124,6 +1169,7 @@
               <li>「📍 現在地から住所を取得 (GPS)」がメインの操作です。タップすると住所と緯度・経度が入ります。</li>
               <li>住所・座標の手動入力は折りたたみで、既定は閉じています。必要なときだけ開いてください。</li>
               <li>閉じていても、離陸場所の下に「住所 ・ 座標」の要約を表示します。入力エラーや GPS 失敗時は自動で開きます。</li>
+              <li>住所検索の結果が入力と一致しないときは、黄枠で候補を表示します。地図で確認し、必要なら番地まで入力してください。</li>
             </ul>
             <div class="mt-2 flex flex-wrap gap-2">
               <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">GPS 優先</span>
@@ -1143,6 +1189,9 @@
               <li>DID の場合は「人または物件から30m未満」も自動で ON にします（追加のみ。手動で外したチェックは戻りません）。</li>
               <li>送電線・鉄塔は「安全上の要確認」として表示し、法令上の特定飛行のチェックは追加しません。</li>
               <li>判定できないときは「異常なし」ではなく「判定不能」と表示します。DIPS でも確認してください。</li>
+              <li>鉄塔・送電線が 0 件でも「異常なし」とは断定せず、「OSM 上の登録が 0 件（配電線・電柱などは未確認）」と表示します。</li>
+              <li>人・第三者の物件から <strong>30m 以上</strong>か、配電線・電柱・建物・車両・離着陸スペースは、空域とは別に現地・ストリートビューで確認してください（要現地・事前確認）。</li>
+              <li>周辺マップは z12〜z21 で拡大縮小できます。地域の地図データ上限を超えると粗くなる旨を表示します。</li>
             </ul>
             <div class="mt-2 flex flex-wrap gap-2">
               <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">DID2020</span>
@@ -2009,6 +2058,10 @@ var state = {
     aiLoading: false,
     // 周辺マップ（地理院タイル）の描画状態。mapKey が一致する間は再取得しない。
     mapLayer: 'photo', mapKey: '', mapReady: false,
+    // 表示ズーム（12〜21）。mapNativeCap はこの地域で取得できた最大のネイティブズーム。
+    mapZoom: 16, mapNativeCap: 0,
+    // 住所検索の一致度（exact / more-specific / fallback）と候補（AI診断の補足に使う）。
+    geoMatchType: '', geoCandidates: [], geoSource: '',
     envResult: null, envLoading: false,
     infraResult: null, infraLoading: false,
     // 座標変更時に増やす世代番号（古いインフラ判定の応答を破棄する）。
@@ -3638,7 +3691,12 @@ function renderCategoryCard() {
     '<p class="mt-2 text-sm leading-relaxed ' + theme.text + '">' + esc(result.procedures[0] || '') + '</p>' +
     reasons +
     '<p class="mt-2 text-sm ' + theme.text + ' opacity-80">機体重量: ' + esc(result.weightLabel) +
-      ' / 立入管理措置: ' + (result.hasClearZone ? '講じる' : '講じない') + '</p>';
+      ' / 立入管理措置: ' + (result.hasClearZone ? '講じる' : '講じない') + '</p>' +
+    '<p class="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-semibold leading-snug text-amber-900 ring-1 ring-amber-200">' +
+      '<i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>' +
+      '空域のカテゴリー判定と地上リスクは別です。人・第三者の物件から30m以上離れているか、' +
+      '配電線・電柱・建物・車両・離着陸スペースを現地で確認してください（要現地・事前確認）。' +
+    '</p>';
 }
 
 function renderInspectionTypeButtons() {
@@ -4126,6 +4184,9 @@ function clearFlightForm() {
   $('#flight-lat').value = '';
   $('#flight-lng').value = '';
   $('#geo-status').textContent = '';
+  clearGeoFallbackWarning();
+  state.entry.mapZoom = ENV_MAP_DEFAULT_ZOOM;
+  updateEnvMapZoomButtons();
   syncTakeoffSummary();
 
   // 日常点検（実施者は初期値＝前回値、日付は当日）
@@ -5471,6 +5532,8 @@ function setGeoFields(lat, lng) {
   $('#flight-lng').value = ln.toFixed(6);
   clearFieldError('flight-lat');
   clearFieldError('flight-lng');
+  // 座標が変わった時点で、以前の住所一致警告は無効になる。
+  clearGeoFallbackWarning();
   syncTakeoffSummary();
   handleInfraCoordinateChange();
   refreshEnvMap();
@@ -5543,6 +5606,89 @@ function fetchJsonWithTimeout(url, options, timeoutMs, label) {
   });
 }
 
+/** 住所比較用の正規化（全角半角・空白・郵便番号・ハイフンの揺れを吸収する） */
+function normalizeAddressText(value) {
+  var text = String(value == null ? '' : value);
+  try {
+    text = text.normalize('NFKC');
+  } catch (err) {
+    // 古いブラウザでは normalize が無い。そのまま比較する。
+  }
+  text = text.replace(/^\s*〒?\s*\d{3}-?\d{4}\s*/, '');
+  text = text.toLowerCase();
+  text = text.replace(/[\s\u3000]+/g, '');
+  text = text.replace(/[‐‑‒–—―ー−]/g, '-');
+  text = text.replace(/[、,，。.]/g, '');
+  return text;
+}
+
+/**
+ * 住所検索の一致度を判定する。
+ *
+ * - exact: 正規化後に完全一致
+ * - more-specific: 検索結果が入力住所で始まる（入力より詳細な地点）
+ * - fallback: それ以外（別の地点・入力の一部のみ一致など。警告を出す）
+ *
+ * @param {string} query 入力された住所
+ * @param {string} title 国土地理院が返した住所
+ * @return {string} 'exact' | 'more-specific' | 'fallback'
+ */
+function classifyAddressMatch(query, title) {
+  var q = normalizeAddressText(query);
+  var t = normalizeAddressText(title);
+  if (!q || !t) return 'fallback';
+  if (q === t) return 'exact';
+  if (t.indexOf(q) === 0) return 'more-specific';
+  return 'fallback';
+}
+
+/** 住所一致の警告と、AI診断用の一致情報をクリアする */
+function clearGeoFallbackWarning() {
+  state.entry.geoMatchType = '';
+  state.entry.geoCandidates = [];
+  state.entry.geoSource = '';
+  var el = $('#geo-fallback-warning');
+  if (!el) return;
+  el.textContent = '';
+  el.classList.add('hidden');
+}
+
+/**
+ * 住所検索の一致度が fallback のときだけ警告を表示する。
+ * 完全一致・より詳細な一致では警告を出さない（既存の操作感を変えない）。
+ *
+ * @param {Object} res geocodeAddress() の戻り値
+ */
+function renderGeoFallbackWarning(res) {
+  var el = $('#geo-fallback-warning');
+  var matchType = (res && res.matchType) || '';
+  var candidates = (res && Array.isArray(res.candidateTitles)) ? res.candidateTitles : [];
+  var found = (res && res.formattedAddress) || (candidates[0] || '');
+  var query = (res && res.address) || '';
+
+  state.entry.geoMatchType = matchType;
+  state.entry.geoCandidates = candidates.slice(0, 3);
+
+  if (!el) return;
+  if (matchType !== 'fallback') {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+
+  var parts = [
+    '住所の一致を確認できませんでした。',
+    '入力「' + query + '」に対し、検索結果は「' + found + '」でした。',
+    '別の地点を指している可能性があります。'
+  ];
+  var others = candidates.filter(function (title) { return title && title !== found; }).slice(0, 2);
+  if (others.length) parts.push('他の候補: ' + others.join(' / ') + '。');
+  parts.push('地図・緯度経度を確認し、必要なら番地・建物名まで入力してください。');
+
+  el.textContent = parts.join('');
+  el.classList.remove('hidden');
+}
+
 /**
  * 住所 → 緯度経度（国土地理院 住所検索 API）。
  * @param {string} address 住所
@@ -5565,15 +5711,24 @@ function geocodeAddress(address) {
       if (!isFinite(lat) || !isFinite(lng)) {
         throw new Error('住所の座標を取得できませんでした。住所を確認してください。');
       }
+      var formattedAddress = (first.properties && first.properties.title) || text;
+      var candidateTitles = list.slice(0, 5).map(function (item) {
+        return (item && item.properties && item.properties.title) || '';
+      }).filter(function (title) { return !!title; });
+      var matchType = classifyAddressMatch(text, formattedAddress);
       return {
         ok: true,
         address: text,
         lat: lat,
         lng: lng,
-        formattedAddress: (first.properties && first.properties.title) || text,
-        partial: false,
+        formattedAddress: formattedAddress,
+        candidateTitles: candidateTitles,
+        matchType: matchType,
+        partial: matchType !== 'exact',
         status: 'OK',
-        message: '国土地理院の住所検索で座標を取得しました。'
+        message: matchType === 'fallback'
+          ? '住所の一致を確認できませんでした。検索結果が別の地点を指している可能性があります。'
+          : '国土地理院の住所検索で座標を取得しました。'
       };
     });
 }
@@ -6080,10 +6235,19 @@ function handleAddressGeocode() {
     if (!setGeoFields(res && res.lat, res && res.lng)) {
       throw new Error('座標を取得できませんでした。住所を確認してください。');
     }
+    state.entry.geoSource = 'address';
+    renderGeoFallbackWarning(res);
     var formatted = (res && res.formattedAddress) || address;
-    if (status) status.textContent = '座標を取得: ' + formatted;
-    toast('緯度・経度を入力しました（' + formatted + '）。', 'success');
+    var isFallback = res && res.matchType === 'fallback';
+    if (status) status.textContent = (isFallback ? '検索結果: ' : '座標を取得: ') + formatted;
+    if (isFallback) {
+      toast('住所の一致を確認できませんでした。検索結果「' + formatted +
+        '」が正しいか地図で確認してください。', 'warn');
+    } else {
+      toast('緯度・経度を入力しました（' + formatted + '）。', 'success');
+    }
   }).catch(function (err) {
+    clearGeoFallbackWarning();
     if (status) status.textContent = '';
     toast(err.message || '住所から座標を取得できませんでした。', 'warn');
   }).then(function () {
@@ -6111,6 +6275,8 @@ function handleGpsLocate() {
     var lng = Number(Number(position.coords.longitude).toFixed(6));
     setGeoFields(lat, lng);
     setActionMeta('#gps-meta', 'GPS（端末）');
+    state.entry.geoSource = 'gps';
+    renderGeoFallbackWarning({ matchType: 'exact', candidateTitles: [] });
     if (status) status.textContent = '現在地: ' + lat + ', ' + lng + ' / 住所を取得しています…';
 
     reverseGeocode(lat, lng).then(function (res) {
@@ -6175,6 +6341,8 @@ function convertTakeoffCoordinates(rawValue) {
   var seq = ++takeoffCoordsLookupSeq;
 
   setGeoFields(coords.lat, coords.lng);
+  state.entry.geoSource = 'coords';
+  renderGeoFallbackWarning({ matchType: 'exact', candidateTitles: [] });
   if (status) status.textContent = '座標から住所を取得しています…';
 
   reverseGeocode(coords.lat, coords.lng).then(function (res) {
@@ -6600,7 +6768,7 @@ function clearInfraResultDisplay() {
   var box = $('#infra-result');
   if (box) box.classList.add('hidden');
 
-  ['#infra-title', '#infra-message', '#infra-legal', '#infra-detail', '#infra-sun'].forEach(function (sel) {
+  ['#infra-title', '#infra-message', '#infra-legal', '#infra-detail', '#infra-sun', '#infra-ground-note'].forEach(function (sel) {
     var el = $(sel);
     if (el) el.textContent = '';
   });
@@ -6653,11 +6821,11 @@ function renderInfraResult(result) {
   var palette = {
     rose: 'border-rose-300 bg-rose-50 text-rose-900',
     amber: 'border-amber-300 bg-amber-50 text-amber-900',
-    emerald: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+    sky: 'border-sky-300 bg-sky-50 text-sky-900',
     slate: 'border-slate-300 bg-slate-50 text-slate-700'
   };
   var tone = detected ? 'rose'
-    : (legalHit ? 'amber' : (powerUnknown ? 'slate' : 'emerald'));
+    : (legalHit ? 'amber' : (powerUnknown ? 'slate' : 'sky'));
 
   box.classList.remove('hidden');
   box.className = 'mt-2 rounded-lg border p-3 ' + palette[tone];
@@ -6670,18 +6838,25 @@ function renderInfraResult(result) {
       : (legalHit ? '⚠️ 特定飛行に該当する空域です'
         : (powerUnknown
           ? '⚠️ 周辺インフラを判定できませんでした'
-          : '✅ 周辺インフラの異常なし'));
+          : 'ℹ️ 自動判定の結果（地上リスクは別途確認）'));
   }
 
   var message = $('#infra-message');
   if (message) {
-    message.textContent = result.message || (detected
-      ? '周辺に送電線・鉄塔があります。飛行前の確認事項を反映してください。'
-      : (legalHit
-        ? '空域の判定結果を特定飛行区分へ反映しました。'
-        : (powerUnknown
-          ? '時間内に判定できませんでした。DIPS と現地確認で判断してください。'
-          : '周辺インフラ（送電線・鉄塔）の異常なし')));
+    if (!detected && !legalHit && !powerUnknown) {
+      // 「異常なし」ではなく、確認できた範囲を明示する（配電線・電柱などは OSM に無い）。
+      message.textContent = supportsAirspace
+        ? 'OSM上は半径300m以内に鉄塔・送電線の登録が0件です' +
+          '（配電線・架空線・電柱・建物・車両などは未確認）。空域の判定は下記のとおりです。'
+        : 'OSM上は半径300m以内に鉄塔・送電線の登録が0件です' +
+          '（配電線・架空線・電柱・建物・車両などは未確認）。';
+    } else {
+      message.textContent = result.message || (detected
+        ? '周辺に送電線・鉄塔があります。飛行前の確認事項を反映してください。'
+        : (legalHit
+          ? '空域の判定結果を特定飛行区分へ反映しました。'
+          : '時間内に判定できませんでした。DIPS と現地確認で判断してください。'));
+    }
   }
 
   var legalEl = $('#infra-legal');
@@ -6698,11 +6873,11 @@ function renderInfraResult(result) {
     } else if (unknown) {
       legalText = 'DID を判定できませんでした。DIPS（飛行計画の通報システム）で確認してください。';
     } else {
-      legalText = 'DID・空港等の周辺には該当しません（カテゴリーⅠの空域）';
+      legalText = 'DID・空港等の周辺には該当しません（空域はカテゴリーⅠ相当）。地上・周辺リスクは別途確認してください。';
     }
     legalEl.textContent = legalText;
-    legalEl.className = 'mt-1 text-sm font-semibold ' + (tone === 'emerald'
-      ? 'text-emerald-800'
+    legalEl.className = 'mt-1 text-sm font-semibold ' + (tone === 'sky'
+      ? 'text-sky-800'
       : (tone === 'rose' ? 'text-rose-800'
         : (tone === 'slate' ? 'text-slate-700' : 'text-amber-800')));
   }
@@ -6727,7 +6902,7 @@ function renderInfraResult(result) {
       categoryTone = 'bg-white text-slate-600 ring-1 ring-slate-300';
     } else {
       categoryText = '空域の下限: ' + categoryLabel;
-      categoryTone = 'bg-emerald-100 text-emerald-700';
+      categoryTone = 'bg-sky-100 text-sky-800';
     }
     categoryEl.textContent = categoryText;
     categoryEl.className = 'mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold ' + categoryTone;
@@ -6764,6 +6939,13 @@ function renderInfraResult(result) {
         : (infraSun.twilight ? '薄明注意' : '日中');
       sunEl.textContent = infraSun.text + '（' + sunState + '）';
     }
+  }
+
+  var groundEl = $('#infra-ground-note');
+  if (groundEl) {
+    groundEl.textContent = result.ground_risk_note || DEFAULT_GROUND_RISK_NOTE;
+    groundEl.className = 'mt-1 text-sm leading-relaxed ' + (tone === 'slate'
+      ? 'text-slate-700' : 'text-amber-900');
   }
 
   setActionMeta('#infra-meta', 'OpenStreetMap / Overpass API');
@@ -6915,6 +7097,9 @@ function handleCheckInfrastructure() {
       notes.push('日の出/日の入りの前後30分です（薄明）。');
     }
     if (addedFlags.length) notes.push('追加: ' + addedFlags.join('・'));
+    if (!res.power_risk_detected && !legalHit && !res.power_unknown) {
+      notes.push('地上・周辺リスク（30m距離・配電線・電柱など）は現地・ストリートビューで確認してください。');
+    }
     if (!notes.length) {
       notes.push(res.legal_unknown
         ? 'DID を判定できませんでした。DIPS で確認してください。'
@@ -6959,7 +7144,9 @@ function handleCheckInfrastructure() {
  * canvas へ描画しても汚染されず、JPEG の data URI を作れる。
  * ========================================================================= */
 
-var ENV_MAP_ZOOM = 16;
+var ENV_MAP_MIN_ZOOM = 12;
+var ENV_MAP_DEFAULT_ZOOM = 16;
+var ENV_MAP_MAX_ZOOM = 21;
 var ENV_MAP_TILE_SIZE = 256;
 var ENV_MAP_LAYERS = {
   photo: {
@@ -6984,7 +7171,7 @@ function envMapLngLatToPoint(lat, lng, zoom) {
 
 /** 再描画が不要かを判定するためのキー */
 function envMapKey(lat, lng, layerKey) {
-  return [Number(lat).toFixed(6), Number(lng).toFixed(6), ENV_MAP_ZOOM, layerKey].join('|');
+  return [Number(lat).toFixed(6), Number(lng).toFixed(6), envMapClampZoom(state.entry.mapZoom), layerKey].join('|');
 }
 
 /** 地図レイヤーの選択状態を見た目へ反映する */
@@ -6999,8 +7186,233 @@ function renderEnvMapLayerButtons() {
   });
 }
 
+/** 表示ズームを 12〜21 に丸める */
+function envMapClampZoom(value) {
+  var zoom = Number(value);
+  if (!isFinite(zoom)) zoom = ENV_MAP_DEFAULT_ZOOM;
+  zoom = Math.round(zoom);
+  return Math.max(ENV_MAP_MIN_ZOOM, Math.min(ENV_MAP_MAX_ZOOM, zoom));
+}
+
+/** 経度方向のタイル番号を世界周回（2^z）で折り返す */
+function envMapWrapX(x, zoom) {
+  var n = Math.pow(2, zoom);
+  return ((x % n) + n) % n;
+}
+
+/** 地理院タイルの URL を組み立てる */
+function envMapTileUrl(layer, zoom, x, y) {
+  return layer.url
+    .replace('{z}', zoom)
+    .replace('{x}', x)
+    .replace('{y}', y);
+}
+
+/** 地図上の補足（タイル欠落・拡大限界）を表示する */
+function setEnvMapNote(text) {
+  var el = $('#env-map-note');
+  if (!el) return;
+  if (!text) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+/** ズーム表示と +/− ボタンの有効/無効を更新する */
+function updateEnvMapZoomButtons() {
+  var zoom = envMapClampZoom(state.entry.mapZoom);
+  var level = $('#env-map-zoom-level');
+  if (level) level.textContent = 'z' + zoom;
+  var out = $('#env-map-zoom-out');
+  if (out) out.disabled = zoom <= ENV_MAP_MIN_ZOOM;
+  var inBtn = $('#env-map-zoom-in');
+  if (inBtn) inBtn.disabled = zoom >= ENV_MAP_MAX_ZOOM;
+}
+
+/** ズームを変更して再描画する（座標が未入力なら見た目だけ更新） */
+function setEnvMapZoom(next) {
+  var zoom = envMapClampZoom(next);
+  if (zoom === envMapClampZoom(state.entry.mapZoom)) {
+    updateEnvMapZoomButtons();
+    return;
+  }
+  state.entry.mapZoom = zoom;
+  state.entry.mapKey = '';
+  updateEnvMapZoomButtons();
+  refreshEnvMap();
+}
+
 /**
- * 地図タイルを描画し、全タイルの読み込み完了（またはタイムアウト）で解決する。
+ * 指定ズームの中心タイル 1 枚で、その地域の地図データが存在するか調べる。
+ * 404（onerror）や無応答なら 1 段ずつ下げ、取得できたズームを返す。
+ *
+ * @param {Object} layer レイヤー定義
+ * @param {number} lat 緯度
+ * @param {number} lng 経度
+ * @param {number} startZoom 調査開始ズーム
+ * @return {Promise<number>} 取得できたネイティブズーム（最低 12）
+ */
+function probeEnvMapNativeZoom(layer, lat, lng, startZoom) {
+  var zoom = envMapClampZoom(startZoom);
+  return new Promise(function (resolve) {
+    function attempt() {
+      if (zoom <= ENV_MAP_MIN_ZOOM) {
+        resolve(ENV_MAP_MIN_ZOOM);
+        return;
+      }
+      var point = envMapLngLatToPoint(lat, lng, zoom);
+      var x = envMapWrapX(Math.floor(point.x), zoom);
+      var maxIndex = Math.pow(2, zoom) - 1;
+      var y = Math.max(0, Math.min(maxIndex, Math.floor(point.y)));
+      var img = new Image();
+      var done = false;
+      var timer = setTimeout(function () { finish(false); }, 5000);
+
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        img.onload = null;
+        img.onerror = null;
+        if (ok) {
+          resolve(zoom);
+          return;
+        }
+        zoom -= 1;
+        attempt();
+      }
+
+      img.onload = function () { finish(true); };
+      img.onerror = function () { finish(false); };
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.src = envMapTileUrl(layer, zoom, x, y);
+    }
+    attempt();
+  });
+}
+
+/**
+ * タイルを描画する。ネイティブズームが表示ズームより低い場合は、
+ * 取得したタイルを CSS で拡大して表示する（画像の重複取得を避ける）。
+ *
+ * @param {Object} layer レイヤー定義
+ * @param {number} lat 緯度
+ * @param {number} lng 経度
+ * @param {string} key 再描画判定キー
+ * @param {number} displayZoom 表示ズーム
+ * @param {number} nativeZoom 取得するタイルのズーム
+ * @param {number} retry 全タイル失敗時の再試行回数
+ * @return {Promise<boolean>} 1 枚以上表示できたら true
+ */
+function drawEnvMapTiles(layer, lat, lng, key, displayZoom, nativeZoom, retry) {
+  var wrap = $('#env-map');
+  var grid = $('#env-map-tiles');
+  if (!wrap || !grid) return Promise.resolve(false);
+
+  var width = Math.max(160, Math.round(wrap.clientWidth || 360));
+  var height = Math.max(120, Math.round(wrap.clientHeight || 220));
+  var scale = Math.pow(2, Math.max(0, displayZoom - nativeZoom));
+  var nativePoint = envMapLngLatToPoint(lat, lng, nativeZoom);
+  var left = nativePoint.x * ENV_MAP_TILE_SIZE - width / (2 * scale);
+  var top = nativePoint.y * ENV_MAP_TILE_SIZE - height / (2 * scale);
+  var minX = Math.floor(left / ENV_MAP_TILE_SIZE);
+  var maxX = Math.floor((left + width / scale) / ENV_MAP_TILE_SIZE);
+  var minY = Math.floor(top / ENV_MAP_TILE_SIZE);
+  var maxY = Math.floor((top + height / scale) / ENV_MAP_TILE_SIZE);
+  var maxIndex = Math.pow(2, nativeZoom) - 1;
+
+  grid.innerHTML = '';
+  var board = document.createElement('div');
+  board.className = 'absolute inset-0';
+  grid.appendChild(board);
+
+  var total = 0;
+  var loaded = 0;
+  var settled = 0;
+  var done = false;
+  var timer = null;
+
+  return new Promise(function (resolve) {
+    function settleAll() {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      // 古い描画の応答は、新しい描画の状態を壊さないように捨てる。
+      if (state.entry.mapKey !== key) {
+        resolve(false);
+        return;
+      }
+      // 全滅した場合は、その地域のデータ上限とみなして 1 段下げて再試行する。
+      if (loaded === 0 && nativeZoom > ENV_MAP_MIN_ZOOM && retry < 3) {
+        state.entry.mapNativeCap = nativeZoom - 1;
+        setEnvMapNote('この地域の地図データを取得できませんでした。解像度を下げて再試行しています…');
+        resolve(drawEnvMapTiles(layer, lat, lng, key, displayZoom, nativeZoom - 1, retry + 1));
+        return;
+      }
+
+      state.entry.mapReady = state.entry.mapKey === key && loaded > 0;
+      if (state.entry.mapReady) {
+        if (displayZoom > nativeZoom) {
+          setEnvMapNote('この地域の地図データは z' + nativeZoom + ' までのため、拡大表示は粗くなります。');
+        } else if (loaded < total) {
+          setEnvMapNote('一部の地図タイルを取得できませんでした（未取得 ' + (total - loaded) + ' 枚）。');
+        } else {
+          setEnvMapNote('');
+        }
+      } else {
+        setEnvMapNote('地図タイルを取得できませんでした。通信状況を確認するか、地図の縮小を試してください。');
+      }
+      resolve(state.entry.mapReady);
+    }
+
+    function onTileSettled(ok) {
+      settled += 1;
+      if (ok) loaded += 1;
+      if (settled >= total) settleAll();
+    }
+
+    for (var tx = minX; tx <= maxX; tx += 1) {
+      for (var ty = minY; ty <= maxY; ty += 1) {
+        // 緯度方向は世界の範囲外を描かない（経度方向は折り返す）。
+        if (ty < 0 || ty > maxIndex) continue;
+        total += 1;
+        (function (tileX, tileY) {
+          var img = document.createElement('img');
+          img.alt = '';
+          img.crossOrigin = 'anonymous';
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'absolute select-none';
+          img.style.width = (ENV_MAP_TILE_SIZE * scale) + 'px';
+          img.style.height = (ENV_MAP_TILE_SIZE * scale) + 'px';
+          img.style.left = ((tileX * ENV_MAP_TILE_SIZE - left) * scale) + 'px';
+          img.style.top = ((tileY * ENV_MAP_TILE_SIZE - top) * scale) + 'px';
+          img.onload = function () { onTileSettled(true); };
+          img.onerror = function () { onTileSettled(false); };
+          img.src = envMapTileUrl(layer, nativeZoom, tileX, tileY);
+          board.appendChild(img);
+        })(tx, ty);
+      }
+    }
+
+    if (total === 0) {
+      settleAll();
+      return;
+    }
+    // タイルサーバーが遅い場合でも診断を止めない（読めた分だけで解析する）。
+    timer = setTimeout(settleAll, 10000);
+  });
+}
+
+
+/**
+ * 地図タイルを描画し、1 枚以上表示できたら true で解決する。
+ *
+ * ネイティブズームが表示ズームより低い地域では、取得できた最大ズームの
+ * タイルを CSS で拡大して表示する（画像の重複取得を避ける）。
  *
  * @param {number} lat 緯度
  * @param {number} lng 経度
@@ -7014,75 +7426,38 @@ function renderEnvMap(lat, lng, layerKey) {
   if (!card || !wrap || !grid) return Promise.resolve(false);
 
   card.classList.remove('hidden');
+  updateEnvMapZoomButtons();
 
+  var displayZoom = envMapClampZoom(state.entry.mapZoom);
   var key = envMapKey(lat, lng, layerKey);
   state.entry.mapKey = key;
   state.entry.mapReady = false;
+  setEnvMapNote('');
 
   var layer = ENV_MAP_LAYERS[layerKey] || ENV_MAP_LAYERS.photo;
-  var width = Math.max(160, Math.round(wrap.clientWidth || 360));
-  var height = Math.max(120, Math.round(wrap.clientHeight || 220));
-  var point = envMapLngLatToPoint(lat, lng, ENV_MAP_ZOOM);
-  var left = point.x * ENV_MAP_TILE_SIZE - width / 2;
-  var top = point.y * ENV_MAP_TILE_SIZE - height / 2;
-  var minX = Math.floor(left / ENV_MAP_TILE_SIZE);
-  var maxX = Math.floor((left + width) / ENV_MAP_TILE_SIZE);
-  var minY = Math.floor(top / ENV_MAP_TILE_SIZE);
-  var maxY = Math.floor((top + height) / ENV_MAP_TILE_SIZE);
+  var label = $('#env-map-label');
+  var cap = Number(state.entry.mapNativeCap) || 0;
+  var nativePromise;
 
-  var tiles = [];
-  for (var tx = minX; tx <= maxX; tx += 1) {
-    for (var ty = minY; ty <= maxY; ty += 1) {
-      tiles.push({
-        x: tx,
-        y: ty,
-        left: tx * ENV_MAP_TILE_SIZE - left,
-        top: ty * ENV_MAP_TILE_SIZE - top
-      });
-    }
+  if (cap > 0) {
+    nativePromise = Promise.resolve(Math.min(displayZoom, cap));
+  } else if (displayZoom <= ENV_MAP_DEFAULT_ZOOM) {
+    // z16 までは全国で取得できるため、中心タイルの確認は省く。
+    nativePromise = Promise.resolve(displayZoom);
+  } else {
+    nativePromise = probeEnvMapNativeZoom(layer, lat, lng, displayZoom).then(function (found) {
+      state.entry.mapNativeCap = found;
+      return Math.min(displayZoom, found);
+    });
   }
 
-  var label = $('#env-map-label');
-  if (label) label.textContent = layer.label + ' / z' + ENV_MAP_ZOOM;
-
-  grid.innerHTML = '';
-  var board = document.createElement('div');
-  board.className = 'absolute inset-0';
-  grid.appendChild(board);
-
-  return new Promise(function (resolve) {
-    var total = tiles.length;
-    var settledCount = 0;
-    var done = false;
-    var settle = function () {
-      settledCount += 1;
-      if (done || settledCount < total) return;
-      done = true;
-      state.entry.mapReady = state.entry.mapKey === key;
-      resolve(state.entry.mapReady);
-    };
-    // タイルサーバーが遅い場合でも診断を止めない（読めた分だけで解析する）。
-    setTimeout(settle, 10000);
-
-    tiles.forEach(function (tile) {
-      var img = document.createElement('img');
-      img.alt = '';
-      img.crossOrigin = 'anonymous';
-      img.referrerPolicy = 'no-referrer';
-      img.className = 'absolute select-none';
-      img.style.width = ENV_MAP_TILE_SIZE + 'px';
-      img.style.height = ENV_MAP_TILE_SIZE + 'px';
-      img.style.left = tile.left + 'px';
-      img.style.top = tile.top + 'px';
-      img.onload = settle;
-      img.onerror = settle;
-      img.src = layer.url
-        .replace('{z}', ENV_MAP_ZOOM)
-        .replace('{x}', tile.x)
-        .replace('{y}', tile.y);
-      board.appendChild(img);
-    });
-    if (total === 0) settle();
+  return nativePromise.then(function (nativeZoom) {
+    if (state.entry.mapKey !== key) return false;
+    if (label) {
+      label.textContent = layer.label + ' / z' + displayZoom +
+        (displayZoom > nativeZoom ? '（地図データ z' + nativeZoom + '）' : '');
+    }
+    return drawEnvMapTiles(layer, lat, lng, key, displayZoom, nativeZoom, 0);
   });
 }
 
@@ -7244,6 +7619,70 @@ function aiFindById(list, key, id) {
   return found;
 }
 
+/** 地上・周辺リスクの既定文言（BFF が ground_risk_note を返さない場合の表示） */
+var DEFAULT_GROUND_RISK_NOTE =
+  '自動判定は空域（DID・空港等）とOSM上の鉄塔・送電線のみです。' +
+  '人・建物・道路・電柱・配電線・架空線・車両など第三者の物件から30m以上離れているか、' +
+  '離着陸スペース・緊急着陸地点・退避経路を現地・ストリートビューで確認してください。' +
+  'ストリートビューや航空写真は撮影時期が古い場合があります。';
+
+/**
+ * Google マップの公式ストリートビュー URL を組み立てる。
+ * API キー不要の map_action=pano を使い、画像の取得・保存は行わない。
+ *
+ * @param {number} lat 緯度
+ * @param {number} lng 経度
+ * @return {string} ストリートビュー URL
+ */
+function buildStreetViewUrl(lat, lng) {
+  var viewpoint = Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6);
+  return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' +
+    encodeURIComponent(viewpoint);
+}
+
+/** 離陸地点のストリートビューを新しいタブで開く（周辺の電線・建物などを目視確認） */
+function handleOpenStreetView() {
+  var coords = readEnvMapCoords();
+  if (!coords) {
+    toast('先に緯度・経度を入力するか「📍 現在地から住所を取得 (GPS)」で取得してください。', 'warn');
+    focusInputRevealing('#flight-lat');
+    return;
+  }
+  var url = buildStreetViewUrl(coords.lat, coords.lng);
+  var opened = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!opened) {
+    toast('新しいタブを開けませんでした。ポップアップの許可を確認してください。', 'warn');
+    return;
+  }
+  toast('ストリートビューを開きました。撮影時期が古い場合があるため、現地目視も行ってください。', 'success');
+}
+
+/**
+ * 座標の取得元に応じた補足文（AI 診断の flight.location_note）を作る。
+ * @return {string} 座標の精度に関する補足
+ */
+function buildLocationNote() {
+  var lat = aiNumberOrNull($('#flight-lat').value);
+  var lng = aiNumberOrNull($('#flight-lng').value);
+  if (lat === null || lng === null) return '';
+
+  var source = state.entry.geoSource;
+  if (source === 'gps') {
+    return '端末GPSの現在地です（測位誤差は数m〜数十m程度）。実際の離陸地点とずれる場合があります。';
+  }
+  if (source === 'address') {
+    if (state.entry.geoMatchType === 'fallback') {
+      return '住所検索の結果が入力住所と一致しておらず、別地点の代表点である可能性があります。' +
+        '地図・現地で実際の離陸地点を確認してください。';
+    }
+    return '住所検索の代表点です（番地・建物の中心とは限りません）。実際の離陸地点とずれる場合があります。';
+  }
+  if (source === 'coords') {
+    return '貼り付けられた座標です。住所は逆ジオコーディングの代表点です。';
+  }
+  return '手入力の座標です。地図・現地で離陸地点を確認してください。';
+}
+
 /**
  * AI 診断 API へ送るペイロードを組み立てる。
  *
@@ -7282,7 +7721,8 @@ function buildAiDiagnosisPayload(source, image) {
       })(),
       purpose: purpose || '',
       specific_flags: (state.entry.flags || []).slice(),
-      has_clear_zone: state.entry.hasClearZone !== false
+      has_clear_zone: state.entry.hasClearZone !== false,
+      location_note: buildLocationNote()
     },
     weather: weather ? {
       text: weather.text || '',
@@ -7321,7 +7761,8 @@ function buildAiDiagnosisPayload(source, image) {
       airport_name: (infra.airport && infra.airport.name) || '',
       airport_distance_m: aiNumberOrNull(infra.airport && infra.airport.distance_m),
       is_specific_flight: infra.is_specific_flight === true,
-      category_min: infra.category_min || ''
+      category_min: infra.category_min || '',
+      ground_risk_note: infra.ground_risk_note || DEFAULT_GROUND_RISK_NOTE
     } : null,
     drone: drone ? {
       model_name: drone.modelName || '',
@@ -7477,8 +7918,12 @@ function handleAiMap() {
   setAiButtonsBusy(true);
   aiSetStatus('周辺マップを準備しています…');
 
-  ensureEnvMap(coords.lat, coords.lng, state.entry.mapLayer).then(function () {
+  ensureEnvMap(coords.lat, coords.lng, state.entry.mapLayer).then(function (ready) {
     if (seq !== state.entry.reqSeq) return null; // クリア済みなら送信しない
+    if (ready === false || state.entry.mapReady !== true) {
+      // タイルが 1 枚も取れていない地図を AI に送らない（空白画像の診断を防ぐ）。
+      throw new Error('周辺マップのタイルを取得できませんでした。通信状況を確認するか、地図の縮小を試してください。');
+    }
     aiSetStatus('地図を解析中…（AIが地形・障害物を確認しています）');
     return captureEnvMapImage();
   }).then(function (image) {
@@ -7845,6 +8290,9 @@ function bindEvents() {
   var aiMap = $('#btn-ai-map');
   if (aiMap) aiMap.addEventListener('click', handleAiMap);
 
+  var streetViewBtn = $('#btn-ai-streetview');
+  if (streetViewBtn) streetViewBtn.addEventListener('click', handleOpenStreetView);
+
   var aiConditions = $('#btn-ai-conditions');
   if (aiConditions) aiConditions.addEventListener('click', handleAiSatellite);
 
@@ -7919,6 +8367,23 @@ function bindEvents() {
     if (el) el.addEventListener('input', syncTakeoffSummary);
   });
 
+  // 手動で住所・座標を直したら、以前の住所一致警告は無効にする。
+  ['#flight-lat', '#flight-lng'].forEach(function (sel) {
+    var el = $(sel);
+    if (el) {
+      el.addEventListener('input', function () {
+        clearGeoFallbackWarning();
+        state.entry.geoSource = 'manual';
+      });
+    }
+  });
+  var takeoffPlaceForWarning = $('#flight-takeoff-place');
+  if (takeoffPlaceForWarning) {
+    takeoffPlaceForWarning.addEventListener('input', function () {
+      clearGeoFallbackWarning();
+    });
+  }
+
   // 離陸場所に「35.681236, 139.767125」が貼り付けられたら住所へ自動変換する。
   var takeoffPlaceInput = $('#flight-takeoff-place');
   if (takeoffPlaceInput) {
@@ -7953,6 +8418,16 @@ function bindEvents() {
   if (mapPaleLayer) {
     mapPaleLayer.addEventListener('click', function () { setEnvMapLayer('pale'); });
   }
+
+  var mapZoomOut = $('#env-map-zoom-out');
+  if (mapZoomOut) {
+    mapZoomOut.addEventListener('click', function () { setEnvMapZoom(state.entry.mapZoom - 1); });
+  }
+  var mapZoomIn = $('#env-map-zoom-in');
+  if (mapZoomIn) {
+    mapZoomIn.addEventListener('click', function () { setEnvMapZoom(state.entry.mapZoom + 1); });
+  }
+  updateEnvMapZoomButtons();
   renderEnvMapLayerButtons();
 
   var mapResizeTimer = null;
