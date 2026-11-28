@@ -559,6 +559,14 @@
                 <p id="infra-sun" class="num mt-1 text-sm text-slate-600"></p>
                 <p id="infra-ground-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">地上・周辺リスク（要現地・事前確認）</p>
                 <p id="infra-ground-note" class="mt-1 text-sm leading-relaxed"></p>
+                <div id="infra-building-warning" class="mt-2 hidden rounded-lg border p-2.5">
+                  <p id="infra-building-title" class="text-xs font-bold"></p>
+                  <p id="infra-building-detail" class="mt-1 text-xs leading-relaxed"></p>
+                  <button type="button" id="btn-enable-within30m"
+                          class="mt-2 w-full rounded-lg border border-brand-500 bg-white px-3 py-2 text-xs font-bold text-brand-700 transition hover:bg-brand-50">
+                    <i class="fas fa-check" aria-hidden="true"></i>「人または物件から30m未満」をチェックする
+                  </button>
+                </div>
               </div>
 
               <div id="ground-risk-card" class="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2.5">
@@ -568,12 +576,12 @@
                   <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">要現地・事前確認</span>
                 </p>
                 <p class="mt-1 text-[11px] font-semibold leading-snug text-amber-900/80">
-                  自動判定は空域（DID・空港等）とOSM上の電力設備（鉄塔・送電線・変電所など）のみです。下記の現地確認が済むまで「要現地・事前確認」です。
+                  自動判定は空域（DID・空港等）、OSM上の電力設備（鉄塔・送電線・変電所など）、半径30m以内の建物（building=*）のみです。下記の現地確認が済むまで「要現地・事前確認」です。
                 </p>
                 <ul class="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-700">
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>人・第三者の物件から<b>30m以上</b>離れているか（30m未満は特定飛行＝カテゴリーⅡB以上。許可・承認または立入管理措置が必要）</span></li>
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>配電線・架空線・電柱・アンテナ（OSMや地図に載らないものが多い）</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>建物・家屋・道路・駐車場・車両の密集（DID外・カテゴリーⅠでも30m未満のおそれ）</span></li>
+                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>建物・家屋・道路・駐車場・車両の密集（OSM登録の建物は自動検出しますが、未登録の建物・塀は現地確認が必要）</span></li>
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>歩行者・自転車・車両の通行、イベント等の有無</span></li>
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>離着陸スペース・緊急着陸地点・退避経路</span></li>
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>ストリートビュー・航空写真は撮影時期が古い可能性があるため、現地目視も行う</span></li>
@@ -581,7 +589,7 @@
               </div>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-              判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。地上・周辺リスク（30m距離など）は自動判定の対象外のため、現地・ストリートビューで確認してください。
+              判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。建物はOSM登録分のみ自動検出し、その他の地上・周辺リスク（30m距離など）は現地・ストリートビューで確認してください。
             </p>
           </div>
 
@@ -1198,9 +1206,10 @@
               <li>該当すると特定飛行10項目へ自動でチェックが入り、カテゴリーの下限が <strong>ⅡA（空港周辺）</strong> または <strong>ⅡB（DID）</strong> 以上になります。</li>
               <li>DID の場合は「人または物件から30m未満」も自動で ON にします（追加のみ。手動で外したチェックは戻りません）。</li>
               <li>送電線・鉄塔は「安全上の要確認」として表示し、法令上の特定飛行のチェックは追加しません。</li>
+              <li>半径30m以内の建物（OSM登録の building=*）は自動検出し、警告と「人または物件から30m未満」のワンタップONを表示します。未登録の建物・塀は現地で確認してください。</li>
               <li>判定できないときは「異常なし」ではなく「判定不能」と表示します。DIPS でも確認してください。</li>
               <li>鉄塔・送電線が 0 件でも「異常なし」とは断定せず、「OSM 上の登録が 0 件（配電線・電柱などは未確認）」と表示します。</li>
-              <li>人・第三者の物件から <strong>30m 以上</strong>か、配電線・電柱・建物・車両・離着陸スペースは、空域とは別に現地・ストリートビューで確認してください（要現地・事前確認）。</li>
+              <li>人・第三者の物件から <strong>30m 以上</strong>か、未登録の建物・配電線・電柱・車両・離着陸スペースは、空域とは別に現地・ストリートビューで確認してください（要現地・事前確認）。</li>
               <li>周辺マップは z12〜z21 で拡大縮小できます。地域の地図データ上限を超えると粗くなる旨を表示します。</li>
             </ul>
             <div class="mt-2 flex flex-wrap gap-2">
@@ -2042,6 +2051,78 @@ function summarizeSunTimes(sun) {
  */
 function shouldAutoCheckNight(sun) {
   return !!(sun && sun.is_night === true);
+}
+
+/**
+ * 半径30m以内の建物（BFF の building=* 検出）から警告表示の内容を作る。
+ *
+ * 建物は参考情報であり、自動で特定飛行へ引き上げない。30m未満のチェックが
+ * OFF のときだけ、チェックを促す文言と「ワンタップでON」にする level='warn'
+ * を返す。旧 BFF（項目なし）は非表示にする。
+ *
+ * @param {Object} result /api/check-infrastructure の応答
+ * @param {boolean} within30mChecked 「人または物件から30m未満」がチェック済みか
+ * @return {Object} { visible, level, count, nearest, checked, title, text }
+ */
+function summarizeBuildingProximity(result, within30mChecked) {
+  var r = result || {};
+  var checked = within30mChecked === true;
+  var count = Number(r.nearby_buildings_30m_count);
+  count = isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  var nearest = null;
+  var nearestRaw = r.nearest_building_30m_m;
+  if (nearestRaw !== null && nearestRaw !== undefined && nearestRaw !== '') {
+    var nearestNum = Number(nearestRaw);
+    if (isFinite(nearestNum) && nearestNum >= 0) nearest = Math.round(nearestNum);
+  }
+
+  if (r.buildings_30m_unknown === true) {
+    return {
+      visible: true,
+      level: 'unknown',
+      count: 0,
+      nearest: null,
+      checked: checked,
+      title: '⚠️ 30m以内の建物を判定できませんでした',
+      text: '建物の自動判定（OSM）を完了できませんでした。現地・ストリートビューで建物との離隔距離を確認し、必要なら「人または物件から30m未満」をチェックしてください。'
+    };
+  }
+
+  if (!count) {
+    return {
+      visible: false,
+      level: 'none',
+      count: 0,
+      nearest: null,
+      checked: checked,
+      title: '',
+      text: ''
+    };
+  }
+
+  var distanceText = nearest === null ? '' : '（最寄り約' + nearest + 'm）';
+  var text = '半径30m以内に建物' + count + '件' + distanceText +
+    'を検知しました（OSM登録分）。';
+  if (checked) {
+    text += '「人または物件から30m未満」はチェック済みです。' +
+      '離隔距離の確保または立入管理措置・許可承認を確認してください。';
+  } else {
+    text += '建物から30m未満の飛行は特定飛行（カテゴリーⅡB以上）に該当します。' +
+      '離隔距離を確保できない場合は「人または物件から30m未満」をチェックし、' +
+      '立入管理措置・許可承認を確認してください。';
+  }
+
+  return {
+    visible: true,
+    level: checked ? 'ok' : 'warn',
+    count: count,
+    nearest: nearest,
+    checked: checked,
+    title: checked
+      ? '建物の近接（30m未満をチェック済み）'
+      : '⚠️ 半径30m以内に建物があります',
+    text: text
+  };
 }
 /* === DLOG_PURE_END === */
 
@@ -6783,6 +6864,15 @@ function clearInfraResultDisplay() {
     if (el) el.textContent = '';
   });
 
+  var buildingBox = $('#infra-building-warning');
+  if (buildingBox) buildingBox.classList.add('hidden');
+  ['#infra-building-title', '#infra-building-detail'].forEach(function (sel) {
+    var el = $(sel);
+    if (el) el.textContent = '';
+  });
+  var within30mBtn = $('#btn-enable-within30m');
+  if (within30mBtn) within30mBtn.classList.add('hidden');
+
   var category = $('#infra-category');
   if (category) {
     category.textContent = '';
@@ -6894,7 +6984,7 @@ function renderInfraResult(result) {
     // 旧 BFF で message が無い場合だけ、詳細半径と周辺半径を明示して補う。
     message.textContent = result.message || (riskLevel === 'none'
       ? 'OSM上は半径' + scanRadius + 'm以内に電力設備の登録が0件でした' +
-        '（配電線・架空線・電柱・建物・車両などは未確認）。'
+        '（配電線・架空線・電柱・車両などは未確認。建物は別途30m判定）。'
       : (riskLevel === 'unknown' || powerUnknown
         ? '周辺インフラを判定できませんでした。DIPS と現地確認で判断してください。'
         : '周辺の電力設備を確認しました。飛行前の確認事項を反映してください。'));
@@ -7040,7 +7130,69 @@ function renderInfraResult(result) {
       ? 'text-slate-700' : 'text-amber-900');
   }
 
+  renderInfraBuildingWarning();
+
   setActionMeta('#infra-meta', 'OpenStreetMap / Overpass API');
+}
+
+/** 「人または物件から30m未満」のチェック状態を取得する */
+function isWithin30mChecked_() {
+  var input = document.querySelector('#specific-flags input[data-key="within30m"]');
+  return !!(input && input.checked);
+}
+
+/**
+ * 半径30m以内の建物警告を描画する。
+ *
+ * 建物が検出され、30m未満のチェックが OFF のときだけワンタップの
+ * 「チェックする」ボタンを表示する。チェック済み・判定不能・該当なしでは
+ * ボタンを隠す（自動でチェックを変更しない）。
+ */
+function renderInfraBuildingWarning() {
+  var box = $('#infra-building-warning');
+  if (!box) return;
+  var summary = summarizeBuildingProximity(
+    state.entry.infraResult, isWithin30mChecked_()
+  );
+  var button = $('#btn-enable-within30m');
+
+  if (!summary.visible) {
+    box.classList.add('hidden');
+    if (button) button.classList.add('hidden');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  box.className = 'mt-2 rounded-lg border p-2.5 ' + (
+    summary.level === 'warn' ? 'border-rose-300 bg-white text-rose-900'
+      : (summary.level === 'ok' ? 'border-emerald-300 bg-white text-emerald-900'
+        : 'border-amber-300 bg-amber-50 text-amber-900'));
+
+  var title = $('#infra-building-title');
+  if (title) title.textContent = summary.title;
+
+  var detail = $('#infra-building-detail');
+  if (detail) {
+    detail.textContent = summary.text;
+    detail.className = 'mt-1 text-xs leading-relaxed ' + (
+      summary.level === 'warn' ? 'text-rose-900' : 'text-slate-700');
+  }
+
+  if (button) {
+    button.classList.toggle('hidden',
+      !(summary.level === 'warn' && summary.checked === false));
+  }
+}
+
+/** 建物警告から「人または物件から30m未満」をワンタップで追加する */
+function handleEnableWithin30m() {
+  var added = addSpecificFlagsByKeys_(['within30m']);
+  renderInfraBuildingWarning();
+  if (added.length) {
+    toast('「人または物件から30m未満」をチェックしました。離隔距離または立入管理措置を確認してください。', 'warn');
+  } else {
+    toast('「人または物件から30m未満」はすでにチェック済みです。', 'success');
+  }
 }
 
 /**
@@ -7175,6 +7327,8 @@ function handleCheckInfrastructure() {
     applyEnvDidFlag(res.is_did).forEach(function (label) {
       if (addedFlags.indexOf(label) === -1) addedFlags.push(label);
     });
+    // 建物検出後のチェック状態（DID の自動ONを含む）を警告表示へ反映する。
+    renderInfraBuildingWarning();
     var legalHit = Array.isArray(res.legal_flags) && res.legal_flags.length > 0;
 
     var riskLevel = res.power_risk_level || '';
@@ -7185,6 +7339,12 @@ function handleCheckInfrastructure() {
       notes.push('変電所・配電線などの電力設備を検知しました（参考）。現地で離隔距離を確認してください。');
     } else if (riskLevel === 'low') {
       notes.push('周辺に電力設備があります（参考）。現地で高さ・離隔距離を確認してください。');
+    }
+    var buildingInfo = summarizeBuildingProximity(res, isWithin30mChecked_());
+    if (buildingInfo.level === 'warn') {
+      notes.push('半径30m以内に建物' + buildingInfo.count + '件を検知しました。30m未満のチェックを確認してください。');
+    } else if (buildingInfo.level === 'unknown') {
+      notes.push('建物（30m）は判定できませんでした。現地で確認してください。');
     }
     if (legalHit) notes.push('空域の判定を特定飛行区分に反映しました。');
     if (res.nearby_unknown && !res.power_unknown) notes.push('周辺1kmは未確認です。');
@@ -7208,7 +7368,8 @@ function handleCheckInfrastructure() {
     toast(res.message || notes[0],
       (riskLevel === 'high' || riskLevel === 'medium' ||
         res.power_risk_detected || legalHit || res.power_unknown ||
-        res.nearby_unknown ||
+        res.nearby_unknown || buildingInfo.level === 'warn' ||
+        buildingInfo.level === 'unknown' ||
         !!(infraSun && (infraSun.isNight || infraSun.twilight))) ? 'warn' : 'success');
   }).catch(function (err) {
     if (seq !== state.entry.infraSeq) return;
@@ -7722,8 +7883,10 @@ function aiFindById(list, key, id) {
 
 /** 地上・周辺リスクの既定文言（BFF が ground_risk_note を返さない場合の表示） */
 var DEFAULT_GROUND_RISK_NOTE =
-  '自動判定は空域（DID・空港等）とOSM上の電力設備（鉄塔・送電線・変電所など）のみです。' +
-  '人・建物・道路・電柱・配電線・架空線・車両など第三者の物件から30m以上離れているか、' +
+  '自動判定は空域（DID・空港等）、OSM上の電力設備（鉄塔・送電線・変電所など）、' +
+  '半径30m以内の建物（building=*）のみです。' +
+  '建物はOSMに登録があるものを自動検出するため、未登録の建物・塀・道路・電柱・' +
+  '配電線・架空線・人・車両など第三者の物件から30m以上離れているか、' +
   '離着陸スペース・緊急着陸地点・退避経路を現地・ストリートビューで確認してください。' +
   'ストリートビューや航空写真は撮影時期が古い場合があります。';
 
@@ -7874,6 +8037,10 @@ function buildAiDiagnosisPayload(source, image) {
       } : null,
       message: infra.message || '',
       source: infra.source || '',
+      nearby_buildings_30m_count: Number(infra.nearby_buildings_30m_count) || 0,
+      nearest_building_30m_m: aiNumberOrNull(infra.nearest_building_30m_m),
+      buildings_30m_unknown: infra.buildings_30m_unknown === true ||
+        infra.nearby_buildings_30m_count === undefined,
       is_did: infra.is_did === true ? true : (infra.is_did === false ? false : null),
       is_airport_vicinity: infra.is_airport_vicinity === true,
       airport_name: (infra.airport && infra.airport.name) || '',
@@ -8358,12 +8525,14 @@ function handleFlagChange(ev) {
   // 「非特定飛行」は他区分をすべて解除するため、その場合だけ全体を再描画する
   if (value === '非特定飛行') {
     renderSpecificFlags();
+    renderInfraBuildingWarning();
     return;
   }
 
   paintFlagRow_(input);
   renderSpecificStatus();
   renderCategoryCard();
+  renderInfraBuildingWarning();
 }
 
 function bindEvents() {
@@ -8562,6 +8731,10 @@ function bindEvents() {
 
   var infraBtn = $('#btn-infra-check');
   if (infraBtn) infraBtn.addEventListener('click', handleCheckInfrastructure);
+  var enableWithin30mBtn = $('#btn-enable-within30m');
+  if (enableWithin30mBtn) {
+    enableWithin30mBtn.addEventListener('click', handleEnableWithin30m);
+  }
 
   ['#flight-lat', '#flight-lng'].forEach(function (selector) {
     var input = $(selector);

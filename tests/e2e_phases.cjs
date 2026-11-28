@@ -177,6 +177,9 @@ function pageStubs(seed) {
         power_risk_detected: false,
         towers_count: 0,
         lines_count: 0,
+        nearby_buildings_30m_count: 2,
+        nearest_building_30m_m: 12,
+        buildings_30m_unknown: false,
         message: '周辺インフラの異常なし',
         sun_times: sunTimes()
       });
@@ -306,6 +309,40 @@ async function main() {
     const infraSun = await page.$eval('#infra-sun', (el) => el.textContent);
     assert(infraSun === '日の出 06:20 / 日の入り 16:31（薄明注意）',
       '周辺インフラの日の出表示が不正: ' + infraSun);
+
+    // 30m以内の建物は警告を出し、ワンタップで「人または物件から30m未満」を ON にする
+    await page.waitForFunction(() => {
+      const box = document.querySelector('#infra-building-warning');
+      return !!(box && !box.classList.contains('hidden'));
+    });
+    const buildingTitle = await page.$eval('#infra-building-title', (el) => el.textContent);
+    assert(buildingTitle.indexOf('建物があります') !== -1,
+      '建物警告のタイトルが不正: ' + buildingTitle);
+    const enableVisible = await page.$eval('#btn-enable-within30m',
+      (el) => !el.classList.contains('hidden'));
+    assert(enableVisible, '建物警告のワンタップボタンが表示されません');
+    let within30mChecked = await page.$eval(
+      '#specific-flags input[data-key="within30m"]', (el) => el.checked);
+    assert(within30mChecked === false, '建物検出だけで30m未満が自動ONになっています');
+
+    await page.evaluate(() => document.querySelector('#btn-enable-within30m').click());
+    await page.waitForFunction(() =>
+      document.querySelector('#specific-flags input[data-key="within30m"]').checked === true);
+    const buildingTitleAfter = await page.$eval('#infra-building-title', (el) => el.textContent);
+    assert(buildingTitleAfter.indexOf('チェック済み') !== -1,
+      'ワンタップ後の建物警告が不正: ' + buildingTitleAfter);
+    const enableHidden = await page.$eval('#btn-enable-within30m',
+      (el) => el.classList.contains('hidden'));
+    assert(enableHidden, 'チェック済みでもワンタップボタンが残っています');
+
+    // 後続ステップへ影響させないよう手動で戻し、通知も消す
+    await page.evaluate(() => {
+      const input = document.querySelector('#specific-flags input[data-key="within30m"]');
+      if (input && input.checked) input.click();
+      const toastRoot = document.querySelector('#toast');
+      if (toastRoot) toastRoot.innerHTML = '';
+    });
+    console.log('3c) 30m以内の建物警告 + ワンタップON OK');
 
     // 夜間のレスポンスでは「夜間飛行」を片方向（ONのみ）で自動反映する
     await page.evaluate(() => {

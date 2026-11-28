@@ -32,7 +32,8 @@ const {
   serializeDraft,
   parseDraft,
   summarizeSunTimes,
-  shouldAutoCheckNight
+  shouldAutoCheckNight,
+  summarizeBuildingProximity
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -152,4 +153,46 @@ test('shouldAutoCheckNight: 夜間だけ自動ONし、薄明はONしない', () 
   // 文字列の "true" などは自動ONしない（BFF の boolean だけを信頼する）
   assert.equal(shouldAutoCheckNight({ is_night: 'true' }), false);
   assert.equal(shouldAutoCheckNight({ is_twilight_margin: true }), false);
+});
+
+test('summarizeBuildingProximity: 30m以内の建物を警告し、チェック状態を反映する', () => {
+  // 旧 BFF（項目なし）は非表示。
+  assert.equal(summarizeBuildingProximity(null, false).visible, false);
+  assert.equal(summarizeBuildingProximity({}, false).visible, false);
+  assert.equal(summarizeBuildingProximity({ nearby_buildings_30m_count: 0 }, false).visible, false);
+
+  const warn = summarizeBuildingProximity(
+    { nearby_buildings_30m_count: 2, nearest_building_30m_m: 12.4,
+      buildings_30m_unknown: false },
+    false
+  );
+  assert.equal(warn.visible, true);
+  assert.equal(warn.level, 'warn');
+  assert.equal(warn.count, 2);
+  assert.equal(warn.nearest, 12);
+  assert.equal(warn.checked, false);
+  assert.match(warn.title, /建物があります/);
+  assert.match(warn.text, /建物2件/);
+  assert.match(warn.text, /最寄り約12m/);
+  assert.match(warn.text, /カテゴリーⅡB以上/);
+
+  // チェック済みなら警告は残しつつ、ON を促さない（level=ok）。
+  const ok = summarizeBuildingProximity(
+    { nearby_buildings_30m_count: 1, nearest_building_30m_m: null },
+    true
+  );
+  assert.equal(ok.level, 'ok');
+  assert.equal(ok.checked, true);
+  assert.equal(ok.nearest, null);
+  assert.match(ok.text, /チェック済み/);
+
+  // 判定不能は 0件と混同しない。
+  const unknown = summarizeBuildingProximity(
+    { nearby_buildings_30m_count: 0, buildings_30m_unknown: true },
+    false
+  );
+  assert.equal(unknown.visible, true);
+  assert.equal(unknown.level, 'unknown');
+  assert.equal(unknown.count, 0);
+  assert.match(unknown.text, /判定（OSM）を完了できませんでした/);
 });
