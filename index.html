@@ -535,7 +535,7 @@
                   <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">OSM / 地理院 DID・空港データ</span>
                 </p>
                 <p class="mt-0.5 text-xs leading-relaxed text-amber-900/70">
-                  STEP 1 の緯度・経度から、半径300m以内の送電線・鉄塔と、DID・空港周辺（特定飛行の空域）をまとめて確認します。
+                  STEP 1 の緯度・経度から、半径300m以内の送電線・鉄塔と、周辺1kmの変電所・発電設備（参考）、DID・空港周辺（特定飛行の空域）をまとめて確認します。
                 </p>
               </div>
 
@@ -568,7 +568,7 @@
                   <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">要現地・事前確認</span>
                 </p>
                 <p class="mt-1 text-[11px] font-semibold leading-snug text-amber-900/80">
-                  自動判定は空域（DID・空港等）とOSM上の鉄塔・送電線のみです。下記の現地確認が済むまで「要現地・事前確認」です。
+                  自動判定は空域（DID・空港等）とOSM上の電力設備（鉄塔・送電線・変電所など）のみです。下記の現地確認が済むまで「要現地・事前確認」です。
                 </p>
                 <ul class="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-700">
                   <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>人・第三者の物件から<b>30m以上</b>離れているか（30m未満は特定飛行＝カテゴリーⅡB以上。許可・承認または立入管理措置が必要）</span></li>
@@ -1065,13 +1065,13 @@
               <h3 class="text-xl font-black leading-snug text-slate-900 sm:text-2xl">周辺インフラのリスクチェック</h3>
             </div>
             <p class="mt-3 text-base leading-relaxed text-slate-700 sm:text-lg">
-              入力された座標（半径300m）周辺の送電線・鉄塔をOpenStreetMap（OSM API / Overpass API）から自動検知し、衝突リスクを事前評価します。あわせて国土地理院のDID（人口集中地区）タイルと同梱の空港データから空域を判定し、特定飛行区分へ自動で反映します。
+              入力された座標の半径300m以内の送電線・鉄塔と、周辺1kmの変電所・発電設備（参考）をOpenStreetMap（Overpass API / OSM API）から自動検知し、衝突リスクを事前評価します。あわせて国土地理院のDID（人口集中地区）タイルと同梱の空港データから空域を判定し、特定飛行区分へ自動で反映します。
             </p>
             <div class="mt-3 flex flex-wrap gap-2">
-              <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">半径300m</span>
+              <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">半径300m＋周辺1km</span>
               <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">送電線・鉄塔</span>
               <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">DID / 空港周辺</span>
-              <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">OSM API</span>
+              <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">Overpass / OSM API</span>
             </div>
           </article>
 
@@ -6768,7 +6768,7 @@ function updateInfraCoordinates() {
     el.textContent = '対象座標: 入力値を確認してください';
     return;
   }
-  el.textContent = '対象座標: ' + la.toFixed(6) + ', ' + ln.toFixed(6) + '（半径300m）';
+  el.textContent = '対象座標: ' + la.toFixed(6) + ', ' + ln.toFixed(6) + '（半径300m＋周辺1km）';
 }
 
 /** 結果カードだけを非表示にする（再チェック・失敗時に使う） */
@@ -6812,6 +6812,23 @@ function handleInfraCoordinateChange() {
   updateInfraCoordinates();
 }
 
+/** 電力設備の種別ラベル（BFF の PowerFeature.kind 用） */
+function infraPowerKindLabel(kind) {
+  var labels = {
+    tower: '鉄塔',
+    line: '送電線',
+    portal: '門型',
+    catenary_mast: '架線柱',
+    minor_line: '配電線',
+    pole: '電柱',
+    substation: '変電所',
+    plant: '発電所',
+    generator: '発電機',
+    other: '電力設備'
+  };
+  return labels[kind] || '電力設備';
+}
+
 /** 周辺インフラと空域（DID・空港）の判定結果を描画する */
 function renderInfraResult(result) {
   var box = $('#infra-result');
@@ -6821,6 +6838,18 @@ function renderInfraResult(result) {
   var detected = result.power_risk_detected === true;
   // 時間切れなどで鉄塔・送電線の有無が分からない状態（0件と区別する）。
   var powerUnknown = result.power_unknown === true;
+  var powerScan = result.power_scan && typeof result.power_scan === 'object'
+    ? result.power_scan : null;
+  var riskLevel = result.power_risk_level ||
+    (powerUnknown ? 'unknown' : (detected ? 'high' : 'none'));
+  var detailRadius = powerScan && Number(powerScan.detail_radius_m) > 0
+    ? Number(powerScan.detail_radius_m) : 300;
+  var scanRadius = powerScan && Number(powerScan.scan_radius_m) > 0
+    ? Number(powerScan.scan_radius_m) : detailRadius;
+  var nearbyUnknown = result.nearby_unknown === true ||
+    (powerScan && powerScan.scan_complete === false);
+  var facilityDetected = result.power_facility_detected === true;
+  var nearbyDetected = result.power_nearby_detected === true;
   var supportsAirspace = Array.isArray(result.legal_flags);
   var legalFlags = supportsAirspace ? result.legal_flags : [];
   var legalHit = legalFlags.length > 0;
@@ -6834,39 +6863,41 @@ function renderInfraResult(result) {
     sky: 'border-sky-300 bg-sky-50 text-sky-900',
     slate: 'border-slate-300 bg-slate-50 text-slate-700'
   };
-  var tone = detected ? 'rose'
-    : (legalHit ? 'amber' : (powerUnknown ? 'slate' : 'sky'));
+  var tone = riskLevel === 'high' ? 'rose'
+    : (riskLevel === 'medium' ? 'amber'
+      : (legalHit ? 'amber'
+        : (riskLevel === 'unknown' || powerUnknown ? 'slate' : 'sky')));
 
   box.classList.remove('hidden');
   box.className = 'mt-2 rounded-lg border p-3 ' + palette[tone];
-  box.setAttribute('role', detected || legalHit ? 'alert' : 'status');
+  box.setAttribute('role',
+    riskLevel === 'high' || riskLevel === 'medium' || legalHit ? 'alert' : 'status');
 
   var title = $('#infra-title');
   if (title) {
-    title.textContent = detected
+    title.textContent = riskLevel === 'high'
       ? '⚠️ 送電線・鉄塔を検知しました'
-      : (legalHit ? '⚠️ 特定飛行に該当する空域です'
-        : (powerUnknown
-          ? '⚠️ 周辺インフラを判定できませんでした'
-          : 'ℹ️ 自動判定の結果（地上リスクは別途確認）'));
+      : (riskLevel === 'medium'
+        ? '⚠️ 周辺に電力設備があります'
+        : (legalHit
+          ? '⚠️ 特定飛行に該当する空域です'
+          : (riskLevel === 'low'
+            ? 'ℹ️ 周辺に電力設備があります（参考）'
+            : (riskLevel === 'unknown' || powerUnknown
+              ? '⚠️ 周辺インフラを判定できませんでした'
+              : 'ℹ️ 自動判定の結果（地上リスクは別途確認）'))));
   }
 
   var message = $('#infra-message');
   if (message) {
-    if (!detected && !legalHit && !powerUnknown) {
-      // 「異常なし」ではなく、確認できた範囲を明示する（配電線・電柱などは OSM に無い）。
-      message.textContent = supportsAirspace
-        ? 'OSM上は半径300m以内に鉄塔・送電線の登録が0件です' +
-          '（配電線・架空線・電柱・建物・車両などは未確認）。空域の判定は下記のとおりです。'
-        : 'OSM上は半径300m以内に鉄塔・送電線の登録が0件です' +
-          '（配電線・架空線・電柱・建物・車両などは未確認）。';
-    } else {
-      message.textContent = result.message || (detected
-        ? '周辺に送電線・鉄塔があります。飛行前の確認事項を反映してください。'
-        : (legalHit
-          ? '空域の判定結果を特定飛行区分へ反映しました。'
-          : '時間内に判定できませんでした。DIPS と現地確認で判断してください。'));
-    }
+    // BFF の message を正とする（「異常なし」とは返さない）。
+    // 旧 BFF で message が無い場合だけ、詳細半径と周辺半径を明示して補う。
+    message.textContent = result.message || (riskLevel === 'none'
+      ? 'OSM上は半径' + scanRadius + 'm以内に電力設備の登録が0件でした' +
+        '（配電線・架空線・電柱・建物・車両などは未確認）。'
+      : (riskLevel === 'unknown' || powerUnknown
+        ? '周辺インフラを判定できませんでした。DIPS と現地確認で判断してください。'
+        : '周辺の電力設備を確認しました。飛行前の確認事項を反映してください。'));
   }
 
   var legalEl = $('#infra-legal');
@@ -6878,7 +6909,7 @@ function renderInfraResult(result) {
       legalText = '特定飛行: ' + legalFlags.map(function (flag) {
         return (flag.label || flag.key) + (flag.detail ? '（' + flag.detail + '）' : '');
       }).join(' ／ ');
-    } else if (powerUnknown) {
+    } else if (riskLevel === 'unknown' || powerUnknown) {
       legalText = '空域と周辺インフラの判定が時間内に完了しませんでした。DIPS と現地確認で判断してください。';
     } else if (unknown) {
       legalText = 'DID を判定できませんでした。DIPS（飛行計画の通報システム）で確認してください。';
@@ -6920,10 +6951,61 @@ function renderInfraResult(result) {
 
   var detail = $('#infra-detail');
   if (detail) {
-    var towersText = powerUnknown ? '–' : String(Number(result.towers_count) || 0);
-    var linesText = powerUnknown ? '–' : String(Number(result.lines_count) || 0);
+    var detailCounts = powerScan && powerScan.within_detail
+      ? powerScan.within_detail : {};
+    var towers = Number(detailCounts.towers);
+    var lines = Number(detailCounts.lines);
+    if (!isFinite(towers)) towers = Number(result.towers_count) || 0;
+    if (!isFinite(lines)) lines = Number(result.lines_count) || 0;
+    var countUnknown = riskLevel === 'unknown' || powerUnknown;
+    var towersText = countUnknown ? '–' : String(towers);
+    var linesText = countUnknown ? '–' : String(lines);
     var detailText = '鉄塔 ' + towersText + ' 基 / ' +
-      '送電線 ' + linesText + ' 件（半径300m）';
+      '送電線 ' + linesText + ' 件（半径' + detailRadius + 'm）';
+
+    var facilityParts = [];
+    if (Number(detailCounts.substations) > 0) {
+      facilityParts.push('変電所' + Number(detailCounts.substations) + '件');
+    }
+    if (Number(detailCounts.plants) > 0) {
+      facilityParts.push('発電所' + Number(detailCounts.plants) + '件');
+    }
+    if (Number(detailCounts.generators) > 0) {
+      facilityParts.push('発電機' + Number(detailCounts.generators) + '件');
+    }
+    if (Number(detailCounts.underground_lines) > 0) {
+      facilityParts.push('地中線' + Number(detailCounts.underground_lines) + '件');
+    }
+    if (facilityParts.length) {
+      detailText += ' ／ 詳細内: ' + facilityParts.join('・');
+    }
+
+    if (scanRadius > detailRadius) {
+      if (nearbyUnknown) {
+        detailText += ' ／ 周辺' + scanRadius + 'mは未確認';
+      } else if (nearbyDetected || facilityDetected ||
+                 (powerScan && Array.isArray(powerScan.nearest) && powerScan.nearest.length)) {
+        detailText += ' ／ 半径' + scanRadius + 'm以内に電力設備あり';
+      } else {
+        detailText += ' ／ 半径' + scanRadius + 'm以内に電力設備の登録なし';
+      }
+    }
+
+    if (powerScan && Array.isArray(powerScan.nearest) && powerScan.nearest.length) {
+      var nearest = powerScan.nearest[0];
+      if (nearest && Number(nearest.distance_m) > detailRadius) {
+        var nearestLabel = infraPowerKindLabel(nearest.kind);
+        if (nearest.underground === true && nearest.kind === 'line') {
+          nearestLabel = '地中送電線';
+        }
+        detailText += ' ／ 最寄り: ' + nearestLabel +
+          ' 約' + Math.round(Number(nearest.distance_m) || 0) + 'm';
+        if (Number(nearest.voltage_kv) > 0) {
+          detailText += '（約' + Number(nearest.voltage_kv) + 'kV）';
+        }
+      }
+    }
+
     if (result.source) {
       var sourceLabel = result.source === 'osm-api' ? 'OSM API'
         : (result.source === 'overpass' ? 'Overpass API' : '取得できませんでした');
@@ -7095,19 +7177,26 @@ function handleCheckInfrastructure() {
     });
     var legalHit = Array.isArray(res.legal_flags) && res.legal_flags.length > 0;
 
+    var riskLevel = res.power_risk_level || '';
     var notes = [];
-    if (res.power_risk_detected) {
+    if (riskLevel === 'high' || res.power_risk_detected) {
       notes.push('送電線・鉄塔を検知しました。飛行前の確認事項を反映してください。');
+    } else if (riskLevel === 'medium') {
+      notes.push('変電所・配電線などの電力設備を検知しました（参考）。現地で離隔距離を確認してください。');
+    } else if (riskLevel === 'low') {
+      notes.push('周辺に電力設備があります（参考）。現地で高さ・離隔距離を確認してください。');
     }
     if (legalHit) notes.push('空域の判定を特定飛行区分に反映しました。');
-    if (res.power_unknown) notes.push('送電線・鉄塔は判定できませんでした。');
+    if (res.nearby_unknown && !res.power_unknown) notes.push('周辺1kmは未確認です。');
+    if (res.power_unknown) notes.push('電力設備は判定できませんでした。');
     if (infraSun && infraSun.isNight) {
       notes.push('夜間飛行（日没後〜日出前）に該当します。');
     } else if (infraSun && infraSun.twilight) {
       notes.push('日の出/日の入りの前後30分です（薄明）。');
     }
     if (addedFlags.length) notes.push('追加: ' + addedFlags.join('・'));
-    if (!res.power_risk_detected && !legalHit && !res.power_unknown) {
+    if (!res.power_risk_detected && !legalHit && !res.power_unknown &&
+        !res.power_facility_detected && !res.power_nearby_detected) {
       notes.push('地上・周辺リスク（30m距離・配電線・電柱など）は現地・ストリートビューで確認してください。');
     }
     if (!notes.length) {
@@ -7117,7 +7206,9 @@ function handleCheckInfrastructure() {
     }
     infraSetStatus(notes.join(' '), false);
     toast(res.message || notes[0],
-      (res.power_risk_detected || legalHit || res.power_unknown ||
+      (riskLevel === 'high' || riskLevel === 'medium' ||
+        res.power_risk_detected || legalHit || res.power_unknown ||
+        res.nearby_unknown ||
         !!(infraSun && (infraSun.isNight || infraSun.twilight))) ? 'warn' : 'success');
   }).catch(function (err) {
     if (seq !== state.entry.infraSeq) return;
@@ -7631,7 +7722,7 @@ function aiFindById(list, key, id) {
 
 /** 地上・周辺リスクの既定文言（BFF が ground_risk_note を返さない場合の表示） */
 var DEFAULT_GROUND_RISK_NOTE =
-  '自動判定は空域（DID・空港等）とOSM上の鉄塔・送電線のみです。' +
+  '自動判定は空域（DID・空港等）とOSM上の電力設備（鉄塔・送電線・変電所など）のみです。' +
   '人・建物・道路・電柱・配電線・架空線・車両など第三者の物件から30m以上離れているか、' +
   '離着陸スペース・緊急着陸地点・退避経路を現地・ストリートビューで確認してください。' +
   'ストリートビューや航空写真は撮影時期が古い場合があります。';
@@ -7761,9 +7852,26 @@ function buildAiDiagnosisPayload(source, image) {
     } : null,
     infrastructure: infra ? {
       power_risk_detected: infra.power_risk_detected === true,
+      power_risk_level: infra.power_risk_level || '',
+      power_transmission_detected: infra.power_transmission_detected === true,
+      power_facility_detected: infra.power_facility_detected === true,
+      power_nearby_detected: infra.power_nearby_detected === true
+        ? true : (infra.power_nearby_detected === false ? false : null),
+      nearby_unknown: infra.nearby_unknown === true,
       power_unknown: infra.power_unknown === true,
       towers_count: Number(infra.towers_count) || 0,
       lines_count: Number(infra.lines_count) || 0,
+      power_scan: infra.power_scan ? {
+        detail_radius_m: Number(infra.power_scan.detail_radius_m) || 0,
+        scan_radius_m: Number(infra.power_scan.scan_radius_m) || 0,
+        scan_complete: infra.power_scan.scan_complete === true,
+        risk_level: infra.power_scan.risk_level ||
+          infra.power_risk_level || 'unknown',
+        within_detail: infra.power_scan.within_detail || {},
+        within_scan: infra.power_scan.within_scan || {},
+        nearest: Array.isArray(infra.power_scan.nearest)
+          ? infra.power_scan.nearest.slice(0, 6) : []
+      } : null,
       message: infra.message || '',
       source: infra.source || '',
       is_did: infra.is_did === true ? true : (infra.is_did === false ? false : null),
