@@ -284,6 +284,15 @@
               <p id="gps-meta" class="action-meta" role="status" aria-live="polite"></p>
               <p id="geo-fallback-warning" role="alert" class="mt-1 hidden rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-semibold leading-snug text-amber-900"></p>
               <p id="takeoff-summary" class="hidden rounded-xl bg-slate-50 px-3 py-2 text-sm font-semibold leading-snug text-slate-700 ring-1 ring-slate-200"></p>
+              <!-- 離陸地点が決まった直後に使えるよう、AI診断カードより手前に常設する -->
+              <button type="button" id="btn-streetview-quick"
+                      title="離陸地点のストリートビューを開き、電線・電柱・建物などを確認します"
+                      class="mt-1.5 inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 active:bg-brand-100">
+                <i class="fas fa-street-view" aria-hidden="true"></i>ストリートビューで離陸地点を確認
+              </button>
+              <p class="mt-1 text-[11px] leading-snug text-slate-500">
+                電線・電柱・建物・30m距離の確認に使えます（撮影時期が古い場合があります）
+              </p>
               <!-- 手動入力は「必要なときだけ」展開する（既定は折りたたみ） -->
               <details id="takeoff-manual" class="rounded-xl border border-dashed border-slate-300 bg-slate-50">
                 <summary class="flex items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-slate-600">
@@ -1170,6 +1179,7 @@
               <li>住所・座標の手動入力は折りたたみで、既定は閉じています。必要なときだけ開いてください。</li>
               <li>閉じていても、離陸場所の下に「住所 ・ 座標」の要約を表示します。入力エラーや GPS 失敗時は自動で開きます。</li>
               <li>住所検索の結果が入力と一致しないときは、黄枠で候補を表示します。地図で確認し、必要なら番地まで入力してください。</li>
+              <li>離陸場所の下「ストリートビューで離陸地点を確認」から、周辺の電線・電柱・建物・30m距離を確認できます（撮影時期に注意）。</li>
             </ul>
             <div class="mt-2 flex flex-wrap gap-2">
               <span class="rounded-full bg-white px-2.5 py-1 text-sm font-bold text-slate-600 ring-1 ring-slate-200">GPS 優先</span>
@@ -8292,6 +8302,8 @@ function bindEvents() {
 
   var streetViewBtn = $('#btn-ai-streetview');
   if (streetViewBtn) streetViewBtn.addEventListener('click', handleOpenStreetView);
+  var streetViewQuick = $('#btn-streetview-quick');
+  if (streetViewQuick) streetViewQuick.addEventListener('click', handleOpenStreetView);
 
   var aiConditions = $('#btn-ai-conditions');
   if (aiConditions) aiConditions.addEventListener('click', handleAiSatellite);
