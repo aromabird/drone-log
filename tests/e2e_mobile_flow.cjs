@@ -6,8 +6,9 @@
  *   2. ワンタップで GPS → 環境 → 周辺 → AI が順に実行され、サマリーが更新される
  *   3. 30m未満チェックは自動ONされない（個別操作は残る）
  *   4. フェーズ1を閉じてもサマリーは見える / 詳細ボタンで開ける
- *   5. 390px幅で横スクロールせず、主要タップ領域が44px以上
- *   6. ページ内JSエラー / console error が0件
+ *   5. ウィザードでフェーズ2へ移動し、フェーズ1が要約されて閉じる
+ *   6. 390px幅で横スクロールせず、主要タップ領域が44px以上
+ *   7. ページ内JSエラー / console error が0件
  *
  * 実行: node tests/e2e_mobile_flow.cjs
  */
@@ -88,6 +89,12 @@ async function main() {
           const el = document.getElementById(id);
           return el && el.open === false;
         }),
+        phase1Open: document.querySelector('#phase1').open,
+        phase2Open: document.querySelector('#phase2').open,
+        phase3Open: document.querySelector('#phase3').open,
+        wizardActive: document.querySelector('#phase-wizard .is-active').getAttribute('data-phase-target'),
+        runAllText: document.querySelector('#btn-run-all').textContent.trim(),
+        phase1RunAll: !!document.querySelector('#btn-run-all-phase1'),
         individualButtons: ['btn-gps', 'btn-env', 'btn-infra-check', 'btn-ai-map',
           'btn-ai-photo', 'btn-ai-conditions'].every((id) => !!document.getElementById(id))
       };
@@ -98,6 +105,12 @@ async function main() {
     assert(initial.categoryText.indexOf('カテゴリー') !== -1,
       '初期カテゴリー表示が不正です: ' + initial.categoryText);
     assert(initial.allClosed, '初期表示で詳細が開いています');
+    assert(initial.phase1Open && !initial.phase2Open && !initial.phase3Open,
+      '初期表示でフェーズ1だけが開いていません: ' + JSON.stringify(initial));
+    assert(initial.wizardActive === '1', '初期表示のウィザードがフェーズ1ではありません: ' + initial.wizardActive);
+    assert(initial.runAllText.indexOf('ワンタップフライト判断') !== -1,
+      'ワンタップCTAの文言が不正です: ' + initial.runAllText);
+    assert(initial.phase1RunAll, 'フェーズ1内の再実行ボタンがありません');
     assert(initial.individualButtons, '個別アクションボタンが残っていません');
     console.log('1) 390x844 初期表示 / サマリー可視 / 詳細は閉 / 個別操作あり OK');
 
@@ -204,6 +217,48 @@ async function main() {
     assert(opened.ground && opened.infra && opened.ai, '<summary> タップで詳細が開きません');
     console.log('3) フェーズ1を閉じてもサマリー可視 / 詳細ボタン / summary トグル OK');
 
+    // 4) ウィザードとフェーズ1の次へ進む: 完了済みフェーズを要約して閉じる
+    await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="2"]').click());
+    await page.waitForFunction(() =>
+      document.querySelector('#phase1').open === false && document.querySelector('#phase2').open === true);
+    const transition1 = await page.evaluate(() => ({
+      summary: document.querySelector('#phase1-summary').textContent,
+      active: document.querySelector('#phase-wizard .is-active').getAttribute('data-phase-target'),
+      aria: document.querySelector('#phase-wizard .is-active').getAttribute('aria-current')
+    }));
+    assert(/^[✅⚠️📝]/.test(transition1.summary),
+      'フェーズ1の要約が更新されていません: ' + transition1.summary);
+    assert(transition1.active === '2' && transition1.aria === 'step',
+      'ウィザードがフェーズ2へ進んでいません: ' + JSON.stringify(transition1));
+
+    await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="1"]').click());
+    await page.waitForFunction(() => document.querySelector('#phase1').open === true);
+    await page.evaluate(() => document.querySelector('#btn-phase1-next').click());
+    await page.waitForFunction(() =>
+      document.querySelector('#phase1').open === false && document.querySelector('#phase2').open === true);
+    const transition2 = await page.evaluate(() => ({
+      active: document.querySelector('#phase-wizard .is-active').getAttribute('data-phase-target'),
+      summary: document.querySelector('#phase1-summary').textContent
+    }));
+    assert(transition2.active === '2', '「フェーズ2へ進む」でウィザードが更新されていません');
+    assert(/^[✅⚠️📝]/.test(transition2.summary), '「フェーズ2へ進む」で要約が更新されていません');
+    console.log('4) ウィザード移動 / フェーズ1の自動要約・折りたたみ OK:', transition2.summary);
+
+    // 4b) フェーズ1を開き直しても、フェーズ2で入力すると再度要約して閉じる
+    await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="1"]').click());
+    await page.waitForFunction(() => document.querySelector('#phase1').open === true);
+    await page.evaluate(() => {
+      const inspector = document.querySelector('#inspection-inspector');
+      inspector.value = 'テスト 太郎';
+      inspector.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForFunction(() => document.querySelector('#phase1').open === false);
+    console.log('4b) フェーズ2の入力でフェーズ1を自動折りたたみ OK');
+
+    // 5) 以降のレイアウト計測のためフェーズ1を再度開く
+    await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="1"]').click());
+    await page.waitForFunction(() => document.querySelector('#phase1').open === true);
+
     // 5) 横スクロールなし / 主要タップ領域 44px 以上
     const layout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -217,7 +272,9 @@ async function main() {
 
     const metrics = await elementMetrics(page, [
       '#btn-run-all', '#btn-summary-details', '#btn-gps', '#btn-env',
-      '#btn-infra-check', '#btn-ai-conditions', '#btn-enable-within30m'
+      '#btn-infra-check', '#btn-ai-conditions', '#btn-enable-within30m',
+      '#phase-wizard [data-phase-target="1"]', '#phase-wizard [data-phase-target="2"]',
+      '#phase-wizard [data-phase-target="3"]', '#btn-phase1-next', '#btn-run-all-phase1'
     ]);
     const undersized = metrics.filter((m) => m.visible && m.height < 44);
     assert(undersized.length === 0, '44px未満のタップ領域: ' + JSON.stringify(undersized));
@@ -231,11 +288,11 @@ async function main() {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: '/tmp/drone-log-mobile-viewport.png' });
     await page.screenshot({ path: '/tmp/drone-log-mobile-flow.png', fullPage: true });
-    console.log('4) 390px 横スクロールなし / タップ領域44px以上 OK');
+    console.log('5) 390px 横スクロールなし / タップ領域44px以上 OK');
 
     assert(pageErrors.length === 0, 'ページ内JSエラー: ' + pageErrors.join(' / '));
     assert(consoleErrors.length === 0, 'console error: ' + consoleErrors.join(' / '));
-    console.log('5) JSエラー / console error 0件 OK');
+    console.log('6) JSエラー / console error 0件 OK');
     console.log('MOBILE E2E PASSED（screenshot: /tmp/drone-log-mobile-flow.png）');
   } finally {
     if (browser) await browser.close();

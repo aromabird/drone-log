@@ -273,6 +273,31 @@ async function main() {
     });
     console.log('1) 初期化（マスタ反映）OK');
 
+    const initialPhases = await page.evaluate(() => {
+      const wizard = Array.from(document.querySelectorAll('#phase-wizard [data-phase-target]'));
+      const active = document.querySelector('#phase-wizard .is-active');
+      return {
+        p1: document.querySelector('#phase1').open,
+        p2: document.querySelector('#phase2').open,
+        p3: document.querySelector('#phase3').open,
+        labels: wizard.map((b) => b.querySelector('.phase-step__title').textContent.trim()),
+        activePhase: active ? active.getAttribute('data-phase-target') : '',
+        activeAria: active ? active.getAttribute('aria-current') : '',
+        runAllText: document.querySelector('#btn-run-all').textContent.trim(),
+        hasPhase1RunAll: !!document.querySelector('#btn-run-all-phase1')
+      };
+    });
+    assert(initialPhases.p1 === true && initialPhases.p2 === false && initialPhases.p3 === false,
+      '初期状態でフェーズ1だけが開いていません: ' + JSON.stringify(initialPhases));
+    assert(initialPhases.labels.join('|') === '計画・リスク判断|飛行前点検|実績・飛行後点検',
+      'ウィザードのラベルが不正です: ' + initialPhases.labels.join('|'));
+    assert(initialPhases.activePhase === '1' && initialPhases.activeAria === 'step',
+      'ウィザードの現在地がフェーズ1ではありません: ' + JSON.stringify(initialPhases));
+    assert(initialPhases.runAllText.indexOf('ワンタップフライト判断') !== -1,
+      '判断サマリーのCTA文言が不正です: ' + initialPhases.runAllText);
+    assert(initialPhases.hasPhase1RunAll, 'フェーズ1内の再実行ボタンがありません');
+    console.log('1b) 初期フェーズ / ウィザード / ワンタップCTA OK');
+
     await page.$eval('#inspection-inspector', (el) => { el.value = 'テスト 太郎'; });
     await page.$eval('#inspection-post-inspector', (el) => { el.value = 'テスト 太郎'; });
 
@@ -433,6 +458,14 @@ async function main() {
     });
     console.log('3b) 日の出/日の入り・薄明警告・夜間の片方向自動ON OK');
 
+    // フェーズ2は初期状態で閉じているため、点検操作の前に開く。
+    await page.evaluate(() => {
+      const p2 = document.querySelector('#phase2');
+      p2.open = true;
+      p2.scrollIntoView({ block: 'start' });
+    });
+    await page.waitForFunction(() => document.querySelector('#phase2').open === true);
+
     await page.click('#inspection-items [data-item="機体全般"] [data-item-btn="NG"]');
     const memoVisible = await page.$eval('#inspection-memo-wrap', (el) => !el.classList.contains('hidden'));
     assert(memoVisible, 'NG時に備考欄が開きません');
@@ -460,10 +493,12 @@ async function main() {
       p2: document.querySelector('#phase2').open,
       p3: document.querySelector('#phase3').open,
       summary: document.querySelector('#phase2-summary').textContent,
+      activeWizard: document.querySelector('#phase-wizard .is-active .phase-step__title').textContent,
       bff: window.__bffCalls.map((c) => ({ status: c.status, n: c.inspections.length }))
     }));
     assert(states.p1 === false && states.p2 === false, 'フェーズ1・2が折りたたまれていません');
     assert(states.p3 === true, 'フェーズ3が開いていません');
+    assert(states.activeWizard === '実績・飛行後点検', 'ウィザードがフェーズ3へ進んでいません: ' + states.activeWizard);
     assert(states.summary.indexOf('飛行前点検済') !== -1 && states.summary.indexOf('m/s') !== -1,
       'summary が不正: ' + states.summary);
     const lastPre = states.bff[states.bff.length - 1];
@@ -484,11 +519,13 @@ async function main() {
     const resumed = await page.evaluate(() => ({
       pre: document.querySelector('#inspection-result').textContent,
       takeoff: document.querySelector('#flight-takeoff-time').value,
-      place: document.querySelector('#flight-takeoff-place').value
+      place: document.querySelector('#flight-takeoff-place').value,
+      activeWizard: document.querySelector('#phase-wizard .is-active .phase-step__title').textContent
     }));
     assert(resumed.pre === '合格', '再開時に飛行前点検が復元されていません: ' + resumed.pre);
     assert(resumed.takeoff === '', '再開時に離陸時刻が空ではありません: ' + resumed.takeoff);
     assert(resumed.place.indexOf('香取市') !== -1, '再開時に離陸場所が復元されていません: ' + resumed.place);
+    assert(resumed.activeWizard === '実績・飛行後点検', '再開時のウィザードがフェーズ3ではありません: ' + resumed.activeWizard);
     console.log('6) 再開バナー → フェーズ3復元 OK');
 
     await page.click('#btn-now-takeoff');
