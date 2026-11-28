@@ -123,8 +123,16 @@
     .action-btn--save { background: #0f766e; color: #fff; }
     .action-btn--resume { background: #1d4ed8; color: #fff; }
     .action-btn--stamp { background: #fff; color: #0f172a; border-color: #0f172a; }
+    .action-btn--flow { background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%); color: #fff; }
     .action-meta { margin-top: .3rem; font-size: .75rem; line-height: 1.4; color: #475569; }
     .action-meta:empty { display: none; }
+    /* 判断サマリー: 折りたたみ時も最初に目に入る意思決定エリア */
+    #decision-summary { scroll-margin-top: 5.5rem; }
+    .summary-state { border-radius: 9999px; padding: .2rem .7rem; font-size: .75rem; font-weight: 800; white-space: nowrap; }
+    .summary-warning { border-radius: .6rem; padding: .4rem .55rem; font-size: .8125rem; line-height: 1.45; }
+    .flow-track { height: .5rem; overflow: hidden; border-radius: 9999px; background: #e2e8f0; }
+    .flow-fill { height: 100%; width: 0; border-radius: 9999px; background: #2563eb; transition: width .2s ease; }
+    details > summary { min-height: 44px; }
     /* フェーズ（details）の見出し。折りたたんでも要約が読めるようにする。 */
     .phase-summary {
       display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
@@ -231,6 +239,58 @@
           </div>
         </div>
 
+        <!-- ===== 判断サマリー: フェーズを閉じても残る意思決定エリア ===== -->
+        <div id="decision-summary" class="mb-3 rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200 sm:p-4"
+             aria-labelledby="decision-summary-title">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Flight decision</p>
+              <h2 id="decision-summary-title" class="text-lg font-black leading-tight text-slate-900">フライト判断</h2>
+            </div>
+            <span id="summary-state" class="summary-state bg-slate-100 text-slate-600" role="status" aria-live="polite">未判定</span>
+          </div>
+
+          <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span id="summary-category" class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">カテゴリー未判定</span>
+            <span id="summary-category-meta" class="min-w-0 text-xs font-semibold leading-snug text-slate-500">空域・地上リスクの確認待ち</span>
+          </div>
+
+          <div class="mt-2.5 flex items-start gap-2">
+            <i class="fas fa-plane-circle-check mt-0.5 flex-none text-slate-400" aria-hidden="true"></i>
+            <p id="summary-airspace" class="min-w-0 text-sm font-semibold leading-relaxed text-slate-700">空域: 未判定</p>
+          </div>
+
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <button type="button" id="btn-run-all" data-busy-label="GPS→環境→周辺→AIを確認中…"
+                    class="action-btn action-btn--flow w-full">
+              <i class="fas fa-bolt" aria-hidden="true"></i>ワンタップでまとめて確認
+            </button>
+            <button type="button" id="btn-summary-details"
+                    class="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
+              <i class="fas fa-list-check" aria-hidden="true"></i>詳細を見る
+            </button>
+          </div>
+          <p class="mt-1 text-[11px] leading-snug text-slate-500">
+            GPS → 現場環境 → 周辺インフラ → AI診断を順に実行します。30m未満のチェックは自動で行いません。
+          </p>
+
+          <div id="flow-status" class="mt-2 hidden rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200" role="status" aria-live="polite">
+            <div class="flex items-center justify-between gap-2">
+              <span id="flow-progress-text" class="min-w-0 text-xs font-bold text-slate-700">確認しています…</span>
+              <span id="flow-progress-percent" class="num text-xs font-bold text-slate-500">0%</span>
+            </div>
+            <div class="flow-track mt-1.5"><div id="flow-progress-bar" class="flow-fill"></div></div>
+          </div>
+          <p id="flow-error" class="mt-2 hidden rounded-lg bg-rose-50 px-2.5 py-2 text-sm font-semibold leading-relaxed text-rose-800 ring-1 ring-rose-200" role="alert"></p>
+
+          <ul id="summary-warnings" class="mt-2 space-y-1"></ul>
+          <p id="summary-ai" class="mt-2 hidden rounded-lg bg-indigo-50 px-2.5 py-2 text-sm font-semibold leading-relaxed text-indigo-900 ring-1 ring-indigo-200"></p>
+
+          <p class="mt-2 text-[11px] leading-snug text-slate-400">
+            自動判定は補助です。30m距離・電線・建物・歩行者は現地とストリートビューで確認してください。
+          </p>
+        </div>
+
         <!-- ===== フェーズ1: 計画・現場環境 ===== -->
         <details id="phase1" class="phase" data-phase="1" open>
           <summary class="phase-summary">
@@ -247,7 +307,7 @@
               <h2 id="step1-title" class="text-lg font-bold text-slate-900">計画と場所</h2>
               <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式1</span>
             </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">飛行日・操縦者・機体を決め、離着陸場所と座標を確定します。</p>
+            <p class="mt-1 text-sm leading-relaxed text-slate-500">飛行日・操縦者・機体と離着陸場所を決めます。</p>
           </header>
 
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:gap-x-6">
@@ -365,7 +425,7 @@
               <h2 id="step2-title" class="text-lg font-bold text-slate-900">現場環境の確認</h2>
               <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Open-Meteo 等</span>
             </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">場所が決まった直後に、天候・標高・DIDと、周辺情報／現場写真のリスクをAIが診断します。</p>
+            <p class="mt-1 text-sm leading-relaxed text-slate-500">場所が決まったら、天候・DID・周辺リスクをまとめて確認します。</p>
           </header>
 
           <!-- 現場環境（天候・風速 / 海抜標高 / DID） -->
@@ -375,11 +435,11 @@
               <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Open-Meteo / 国土地理院</span>
             </p>
             <p class="mt-0.5 text-xs leading-relaxed text-sky-900/70">
-              離着陸座標から天候・風速（突風）・海抜標高・DID 規制・日の出/日の入りを取得し、飛行適性を判定します。
+              離着陸座標から天候・風速・海抜・DID・日の出/日の入りを取得します。
             </p>
 
             <button type="button" id="btn-env" data-busy-label="空域・気象を判定中…"
-                    class="action-btn action-btn--risk mt-3 w-full">
+                    class="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-sky-300 bg-white px-3 text-sm font-bold text-sky-800 hover:bg-sky-50 disabled:opacity-60">
               <i class="fas fa-cloud-sun" aria-hidden="true"></i>現場環境からリスク判定
             </button>
             <p id="env-meta" class="action-meta" role="status" aria-live="polite"></p>
@@ -412,7 +472,13 @@
                 <span id="env-sun-badge" class="mt-1 inline-block rounded-full px-2 py-0.5 text-sm font-bold"></span>
                 <p id="env-sun-note" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
               </div>
-              <p id="env-source" class="text-sm leading-relaxed text-slate-400"></p>
+              <details class="mt-2 rounded-lg bg-white/70 ring-1 ring-slate-200">
+                <summary class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold text-slate-600">
+                  <span><i class="fas fa-circle-info mr-1.5" aria-hidden="true"></i>取得元・取得時刻</span>
+                  <i class="fas fa-chevron-down flex-none text-xs text-slate-400 transition-transform" aria-hidden="true"></i>
+                </summary>
+                <p id="env-source" class="px-2.5 pb-2.5 text-sm leading-relaxed text-slate-400"></p>
+              </details>
             </div>
           </div>
 
@@ -469,7 +535,7 @@
                     <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200">Gemini</span>
                   </p>
                   <p class="mt-0.5 text-xs leading-relaxed text-brand-900/70">
-                    気象・周辺インフラ・機体情報に加え、周辺マップや現場写真の画像を BFF 経由で Gemini に送り、飛行前のリスクと実施事項を診断します。
+                    気象・周辺インフラ・機体情報と、地図／現場写真を Gemini で診断します。
                   </p>
                 </div>
               </div>
@@ -502,10 +568,18 @@
 
               <p id="ai-status" class="mt-2 text-sm leading-relaxed text-slate-500"></p>
 
-              <div id="ai-result" class="mt-2 hidden space-y-2">
-                <img id="ai-thumb" alt="診断に使用した画像" class="hidden w-full max-w-[240px] rounded-lg ring-1 ring-slate-200">
-                <p id="ai-source" class="text-sm text-slate-500"></p>
-                <p id="ai-summary" class="whitespace-pre-line text-sm leading-relaxed text-slate-700"></p>
+              <div id="ai-result" class="mt-2 hidden rounded-lg border border-brand-200 bg-white p-2">
+                <details id="ai-full">
+                  <summary class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-brand-800">
+                    <span><i class="fas fa-file-lines mr-1.5" aria-hidden="true"></i>AI診断の全文・使用画像</span>
+                    <i class="fas fa-chevron-down flex-none text-xs text-brand-400 transition-transform" aria-hidden="true"></i>
+                  </summary>
+                  <div class="mt-2 space-y-2">
+                    <img id="ai-thumb" alt="診断に使用した画像" class="hidden w-full max-w-[240px] rounded-lg ring-1 ring-slate-200">
+                    <p id="ai-source" class="text-sm text-slate-500"></p>
+                    <p id="ai-summary" class="whitespace-pre-line text-sm leading-relaxed text-slate-700"></p>
+                  </div>
+                </details>
               </div>
               <p id="ai-disclaimer" class="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-snug text-amber-900 ring-1 ring-amber-200">
                 AI診断は事前確認の補助です。地図・ストリートビューは撮影時期が古い場合があり、現況と異なることがあります。最終的な安全確認・現地目視は操縦者が行ってください。
@@ -522,7 +596,7 @@
               <h2 id="step3-title" class="text-lg font-bold text-slate-900">飛行区分とリスク判定</h2>
               <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式1</span>
             </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">現場環境を踏まえて、特定飛行区分と飛行目的を整理します。</p>
+            <p class="mt-1 text-sm leading-relaxed text-slate-500">空域と地上リスクを確認し、飛行区分を整理します。</p>
           </header>
 
           <div>
@@ -535,15 +609,15 @@
                   <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">OSM / 地理院 DID・空港データ</span>
                 </p>
                 <p class="mt-0.5 text-xs leading-relaxed text-amber-900/70">
-                  STEP 1 の緯度・経度から、半径300m以内の送電線・鉄塔と、周辺1kmの変電所・発電設備（参考）、DID・空港周辺（特定飛行の空域）をまとめて確認します。
+                  半径300mの電力設備、DID・空港周辺を確認します。
                 </p>
               </div>
 
               <p id="infra-coords" class="num mt-2 text-sm font-semibold text-slate-600">対象座標: 未入力（STEP 1で緯度・経度を入力）</p>
 
               <button type="button" id="btn-infra-check" data-busy-label="周辺インフラを確認中…"
-                      class="action-btn action-btn--infra mt-2.5 w-full">
-                <i class="fas fa-tower-broadcast" aria-hidden="true"></i>現場環境をチェック
+                      class="mt-2.5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-white px-3 text-sm font-bold text-amber-900 hover:bg-amber-50 disabled:opacity-60">
+                <i class="fas fa-tower-broadcast" aria-hidden="true"></i>周辺インフラをチェック
               </button>
               <p id="infra-meta" class="action-meta" role="status" aria-live="polite"></p>
 
@@ -552,13 +626,21 @@
               <div id="infra-result" class="mt-2 hidden rounded-lg border p-3" role="status" aria-live="polite" aria-atomic="true">
                 <p id="infra-title" class="text-base font-bold"></p>
                 <p id="infra-message" class="mt-1 text-sm leading-relaxed"></p>
-                <p id="infra-airspace-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">空域（法令上の特定飛行）</p>
-                <p id="infra-legal" class="mt-1 text-sm font-semibold"></p>
-                <p id="infra-category" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold"></p>
-                <p id="infra-detail" class="num mt-1 text-sm font-semibold"></p>
-                <p id="infra-sun" class="num mt-1 text-sm text-slate-600"></p>
-                <p id="infra-ground-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">地上・周辺リスク（要現地・事前確認）</p>
-                <p id="infra-ground-note" class="mt-1 text-sm leading-relaxed"></p>
+                <details id="infra-airspace-details" class="mt-2 rounded-lg border border-current/20 bg-white/70">
+                  <summary class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold">
+                    <span><i class="fas fa-layer-group mr-1.5" aria-hidden="true"></i>空域・電力設備・取得元の詳細</span>
+                    <i class="fas fa-chevron-down flex-none text-xs opacity-60 transition-transform" aria-hidden="true"></i>
+                  </summary>
+                  <div class="px-2.5 pb-2.5">
+                    <p id="infra-airspace-head" class="border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">空域（法令上の特定飛行）</p>
+                    <p id="infra-legal" class="mt-1 text-sm font-semibold"></p>
+                    <p id="infra-category" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold"></p>
+                    <p id="infra-detail" class="num mt-1 text-sm font-semibold"></p>
+                    <p id="infra-sun" class="num mt-1 text-sm text-slate-600"></p>
+                    <p id="infra-ground-head" class="mt-2 border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">地上・周辺リスク（要現地・事前確認）</p>
+                    <p id="infra-ground-note" class="mt-1 text-sm leading-relaxed"></p>
+                  </div>
+                </details>
                 <div id="infra-building-warning" class="mt-2 hidden rounded-lg border p-2.5">
                   <p id="infra-building-title" class="text-xs font-bold"></p>
                   <p id="infra-building-detail" class="mt-1 text-xs leading-relaxed"></p>
@@ -569,24 +651,27 @@
                 </div>
               </div>
 
-              <div id="ground-risk-card" class="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2.5">
-                <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-900">
+              <details id="ground-risk-card" class="mt-2 rounded-lg border border-amber-200 bg-white/80">
+                <summary class="flex flex-wrap items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-amber-900">
                   <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
                   地上・周辺リスクの確認（30m距離）
                   <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">要現地・事前確認</span>
-                </p>
-                <p class="mt-1 text-[11px] font-semibold leading-snug text-amber-900/80">
-                  自動判定は空域（DID・空港等）、OSM上の電力設備（鉄塔・送電線・変電所など）、半径30m以内の建物（building=*）のみです。下記の現地確認が済むまで「要現地・事前確認」です。
-                </p>
-                <ul class="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-700">
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>人・第三者の物件から<b>30m以上</b>離れているか（30m未満は特定飛行＝カテゴリーⅡB以上。許可・承認または立入管理措置が必要）</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>配電線・架空線・電柱・アンテナ（OSMや地図に載らないものが多い）</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>建物・家屋・道路・駐車場・車両の密集（OSM登録の建物は自動検出しますが、未登録の建物・塀は現地確認が必要）</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>歩行者・自転車・車両の通行、イベント等の有無</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>離着陸スペース・緊急着陸地点・退避経路</span></li>
-                  <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>ストリートビュー・航空写真は撮影時期が古い可能性があるため、現地目視も行う</span></li>
-                </ul>
-              </div>
+                  <i class="fas fa-chevron-down ml-auto flex-none text-xs text-amber-500 transition-transform" aria-hidden="true"></i>
+                </summary>
+                <div class="px-2.5 pb-2.5">
+                  <p class="mt-1 text-[11px] font-semibold leading-snug text-amber-900/80">
+                    自動判定は空域（DID・空港等）、OSM上の電力設備、半径30m以内の建物のみです。下記は現地確認が必要です。
+                  </p>
+                  <ul class="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-700">
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>人・第三者の物件から<b>30m以上</b>離れているか（30m未満は特定飛行＝カテゴリーⅡB以上）</span></li>
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>配電線・架空線・電柱・アンテナ（OSMや地図に載らないものが多い）</span></li>
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>建物・道路・駐車場・車両の密集（OSM登録分のみ自動検出）</span></li>
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>歩行者・自転車・車両の通行、イベント等の有無</span></li>
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>離着陸スペース・緊急着陸地点・退避経路</span></li>
+                    <li class="flex gap-1.5"><span class="flex-none text-amber-600">・</span><span>ストリートビュー・航空写真は撮影時期が古いため、現地目視も行う</span></li>
+                  </ul>
+                </div>
+              </details>
             </div>
             <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
               判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。建物はOSM登録分のみ自動検出し、その他の地上・周辺リスク（30m距離など）は現地・ストリートビューで確認してください。
@@ -2136,6 +2221,188 @@ function summarizeBuildingProximity(result, within30mChecked) {
     text: text
   };
 }
+/**
+ * AI 診断文から、判断サマリー用の1行テキストを作る。
+ *
+ * Markdown の見出し・箇条書き記号・強調記号を落とし、最初の意味のある行を
+ * 指定文字数で切り詰める。診断文が空なら空文字を返す。
+ *
+ * @param {string} text AI 診断文
+ * @param {number} [maxChars] 最大文字数（既定84）
+ * @return {string} 1行サマリー
+ */
+function summarizeAiDiagnosis(text, maxChars) {
+  var raw = String(text === null || text === undefined ? '' : text);
+  if (!raw.trim()) return '';
+
+  var lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  var picked = '';
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i]
+      .replace(/^\s*(?:#{1,6}\s*|[-*・•>]\s*|\d+[.)]\s*)/, '')
+      .replace(/[`*_~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!line) continue;
+    if (/^(総合判定|判定|結論|診断|診断結果|概要|summary|overall)\s*[:：]?\s*$/i.test(line)) continue;
+    picked = line;
+    break;
+  }
+  if (!picked) return '';
+
+  var limit = (typeof maxChars === 'number' && maxChars > 0)
+    ? Math.floor(maxChars) : 84;
+  var chars = Array.from ? Array.from(picked) : picked.split('');
+  if (chars.length > limit) {
+    picked = chars.slice(0, Math.max(1, limit - 1)).join('') + '…';
+  }
+  return picked;
+}
+
+/**
+ * 判断サマリー（カテゴリー・空域・地上リスク・AI要約）を組み立てる。
+ *
+ * 「安全」と断定せず、確認済み／未確認／要確認だけを返す。DOM には触れない。
+ *
+ * @param {Object} input
+ * @param {Object|null} input.category judgeCategoryLocal() の戻り値
+ * @param {Object|null} input.envResult fetchEnvironment() の戻り値
+ * @param {Object|null} input.infraResult /api/check-infrastructure の応答
+ * @param {Object|null} input.aiResult /api/diagnose の応答
+ * @param {boolean} input.within30mChecked 「30m未満」がチェック済みか
+ * @return {Object} { status, categoryCode, categoryLabel, categoryDetail, airspace, warnings, aiText }
+ */
+function buildDecisionSummary(input) {
+  var opts = input || {};
+  var category = opts.category || null;
+  var envResult = opts.envResult || null;
+  var infraResult = opts.infraResult || null;
+  var aiResult = opts.aiResult || null;
+  var checked = opts.within30mChecked === true;
+
+  var categoryLabel = category && category.label ? category.label : 'カテゴリー未判定';
+  var categoryCode = category && category.category ? category.category : '';
+  var categoryDetail = category
+    ? ((category.reasons && category.reasons.length)
+      ? '特定飛行: ' + category.reasons.slice(0, 2).join('・') +
+        (category.reasons.length > 2 ? ' ほか' : '')
+      : '非特定飛行（現地確認は別途）')
+    : '空域・地上リスクの確認待ち';
+
+  var airspace = { level: 'unchecked', text: '空域: 未判定' };
+  if (infraResult) {
+    if (!Array.isArray(infraResult.legal_flags)) {
+      airspace = { level: 'unknown', text: '空域: 判定未対応（DIPSで確認）' };
+    } else if (infraResult.legal_flags.length) {
+      var labels = infraResult.legal_flags.map(function (flag) {
+        return flag && (flag.label || flag.key) ? String(flag.label || flag.key) : '';
+      }).filter(Boolean).slice(0, 2);
+      var extra = infraResult.legal_flags.length > labels.length
+        ? ' ほか' + (infraResult.legal_flags.length - labels.length) + '項目' : '';
+      airspace = {
+        level: 'regulated',
+        text: '空域: 特定飛行 ' + infraResult.legal_flags.length + '項目' +
+          (labels.length ? '（' + labels.join('・') + extra + '）' : '')
+      };
+    } else if (infraResult.legal_unknown === true || infraResult.is_did === null) {
+      airspace = { level: 'unknown', text: '空域: 一部未確認（DIPSで確認）' };
+    } else {
+      airspace = { level: 'clear', text: '空域: DID・空港等に該当なし' };
+    }
+  } else if (envResult) {
+    var envDid = envResult.regulations ? envResult.regulations.isDID : null;
+    if (envDid === true) {
+      airspace = { level: 'regulated', text: '空域: DID内（要確認）' };
+    } else if (envDid === false) {
+      airspace = { level: 'partial', text: '空域: DID外（周辺インフラ未チェック）' };
+    } else {
+      airspace = { level: 'unknown', text: '空域: DID判定不能（DIPSで確認）' };
+    }
+  }
+
+  var warnings = [];
+  function addWarning(level, text) {
+    if (!text) return;
+    warnings.push({ level: level || 'warning', text: text });
+  }
+
+  var didValue = infraResult
+    ? infraResult.is_did
+    : (envResult && envResult.regulations ? envResult.regulations.isDID : null);
+  var sun = summarizeSunTimes(
+    (infraResult && infraResult.sun_times) ||
+    (envResult && envResult.sun_times) ||
+    null
+  );
+
+  if (infraResult) {
+    var building = summarizeBuildingProximity(infraResult, checked);
+    if (building.visible) {
+      var buildingText = building.count > 0
+        ? '建物: 半径30m以内に' + building.count + '件' +
+          (building.nearest === null ? '' : '（最寄り約' + building.nearest + 'm）')
+        : '建物: 半径30m以内を判定できません';
+      if (building.checked) buildingText += ' / 30m未満チェック済み';
+      addWarning('warning', buildingText);
+    }
+
+    var powerLevel = infraResult.power_risk_level || '';
+    if (infraResult.power_risk_detected === true || powerLevel === 'high') {
+      addWarning('danger', '電力設備: 送電線・鉄塔を検知（離隔距離を確認）');
+    } else if (powerLevel === 'medium') {
+      addWarning('warning', '電力設備: 周辺に設備あり（現地で離隔確認）');
+    } else if (infraResult.power_unknown === true) {
+      addWarning('warning', '電力設備: 判定できません（現地確認）');
+    } else if (infraResult.nearby_unknown === true) {
+      addWarning('warning', '周辺1km: 未確認（現地確認）');
+    }
+    if (didValue === true) {
+      addWarning('warning', 'DID内: 立入管理と許可・承認を確認');
+    }
+  } else {
+    addWarning('warning', '地上リスク: 未確認（30m・電線・建物）');
+    if (didValue === true) {
+      addWarning('warning', 'DID内: 立入管理と許可・承認を確認');
+    }
+  }
+
+  if (sun && sun.isNight) {
+    addWarning('danger', '夜間飛行: 灯火・資格・許可を確認');
+  } else if (sun && sun.twilight) {
+    addWarning('warning', '薄明: 日の出/日の入り前後の飛行条件を確認');
+  }
+
+  if (!warnings.length) {
+    addWarning('info', '地上リスク: 自動検知なし（30m・電線は現地確認）');
+  }
+
+  var order = { danger: 0, warning: 1, info: 2 };
+  var sortedWarnings = warnings.slice().sort(function (a, b) {
+    var oa = order[a.level];
+    var ob = order[b.level];
+    if (oa === undefined) oa = 9;
+    if (ob === undefined) ob = 9;
+    return oa - ob;
+  }).slice(0, 3);
+
+  var hasWarning = sortedWarnings.some(function (w) {
+    return w.level === 'danger' || w.level === 'warning';
+  });
+  var status;
+  if (!envResult && !infraResult) status = 'unchecked';
+  else if (!envResult || !infraResult) status = 'partial';
+  else status = hasWarning ? 'attention' : 'ready';
+
+  return {
+    status: status,
+    categoryCode: categoryCode,
+    categoryLabel: categoryLabel,
+    categoryDetail: categoryDetail,
+    airspace: airspace,
+    warnings: sortedWarnings,
+    aiText: summarizeAiDiagnosis(aiResult && aiResult.diagnosis, 90)
+  };
+}
 /* === DLOG_PURE_END === */
 
 
@@ -2159,6 +2426,10 @@ var state = {
     savingPreflight: false,
     purpose: '空撮', flags: [], hasClearZone: true, category: null,
     aiLoading: false,
+    // AI 診断の結果（判断サマリーの1行要約に使う）
+    aiResult: null,
+    // ワンタップ確認（GPS → 環境 → 周辺 → AI）の進行状態
+    flowLoading: false, flowStep: 0, flowTotal: 3, flowLabel: '', flowError: '', flowSeq: 0,
     // 周辺マップ（地理院タイル）の描画状態。mapKey が一致する間は再取得しない。
     mapLayer: 'photo', mapKey: '', mapReady: false,
     // 表示ズーム（12〜21）。mapNativeCap はこの地域で取得できた最大のネイティブズーム。
@@ -2296,6 +2567,9 @@ function timeToMinutes(hhmm) {
 function toast(message, type) {
   var root = $('#toast');
   if (!root) return;
+  // ワンタップ確認中は各ステップの通知を抑制し、最後に1件だけ出す
+  // （モバイルでトーストが積み上がって判断サマリーを覆うのを防ぐ）。
+  if (state && state.entry && state.entry.flowLoading) return;
   var colors = {
     info: 'bg-slate-900',
     success: 'bg-teal-600',
@@ -3791,15 +4065,24 @@ function renderCategoryCard() {
       '<span class="rounded-full px-2.5 py-1 text-sm font-bold ' + theme.badge + '">' + esc(result.label) + '</span>' +
       '<span class="text-sm font-semibold ' + theme.text + '">' + esc(result.summary) + '</span>' +
     '</div>' +
-    '<p class="mt-2 text-sm leading-relaxed ' + theme.text + '">' + esc(result.procedures[0] || '') + '</p>' +
-    reasons +
-    '<p class="mt-2 text-sm ' + theme.text + ' opacity-80">機体重量: ' + esc(result.weightLabel) +
-      ' / 立入管理措置: ' + (result.hasClearZone ? '講じる' : '講じない') + '</p>' +
-    '<p class="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-semibold leading-snug text-amber-900 ring-1 ring-amber-200">' +
-      '<i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>' +
-      '空域のカテゴリー判定と地上リスクは別です。人・第三者の物件から30m以上離れているか、' +
-      '配電線・電柱・建物・車両・離着陸スペースを現地で確認してください（要現地・事前確認）。' +
-    '</p>';
+    '<details class="mt-2 rounded-lg bg-white/60 p-2 ring-1 ring-current/10">' +
+      '<summary class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold ' + theme.text + '">' +
+        '<span>手順・判定根拠を見る</span>' +
+        '<i class="fas fa-chevron-down flex-none text-xs opacity-60 transition-transform" aria-hidden="true"></i>' +
+      '</summary>' +
+      '<div class="mt-2">' +
+        '<p class="text-sm leading-relaxed ' + theme.text + '">' + esc(result.procedures[0] || '') + '</p>' +
+        reasons +
+        '<p class="mt-2 text-sm ' + theme.text + ' opacity-80">機体重量: ' + esc(result.weightLabel) +
+          ' / 立入管理措置: ' + (result.hasClearZone ? '講じる' : '講じない') + '</p>' +
+        '<p class="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-semibold leading-snug text-amber-900 ring-1 ring-amber-200">' +
+          '<i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>' +
+          '空域のカテゴリー判定と地上リスクは別です。30m距離・配電線・建物・車両・離着陸スペースを現地で確認してください。' +
+        '</p>' +
+      '</div>' +
+    '</details>';
+
+  renderDecisionSummary();
 }
 
 function renderInspectionTypeButtons() {
@@ -4247,6 +4530,7 @@ function resetEntryAfterSave() {
   state.entry.resumeFlightId = '';
   state.entry.preflightSavedAt = '';
   state.entry.category = null;
+  stopRunAllFlow_();
 
   var clearZone = $('#clear-zone-toggle');
   if (clearZone) clearZone.checked = true;
@@ -4320,6 +4604,7 @@ function clearFlightForm() {
   state.entry.resumeFlightId = '';
   state.entry.preflightSavedAt = '';
   state.entry.purpose = purposes[0] || '空撮';
+  stopRunAllFlow_();
   // 進行中の取得・診断の応答を破棄する（クリア後に結果が戻ってこないようにする）
   state.entry.reqSeq = (state.entry.reqSeq || 0) + 1;
 
@@ -5664,6 +5949,121 @@ function setActionMeta(selector, sourceLabel) {
   el.textContent = time + '取得 / ' + (sourceLabel || '—');
 }
 
+/** 判断サマリーの状態バッジ（「安全」とは言わず、確認状況だけを示す） */
+var SUMMARY_STATE_UI = {
+  attention: { text: '要確認', className: 'summary-state bg-amber-100 text-amber-900' },
+  ready: { text: '判断材料あり', className: 'summary-state bg-sky-100 text-sky-800' },
+  partial: { text: '一部未確認', className: 'summary-state bg-amber-50 text-amber-800' },
+  unchecked: { text: '未判定', className: 'summary-state bg-slate-100 text-slate-600' }
+};
+
+/** ワンタップ確認の進捗とエラーを描画する */
+function renderFlowStatus() {
+  var wrap = $('#flow-status');
+  if (wrap) {
+    var loading = state.entry.flowLoading === true;
+    wrap.classList.toggle('hidden', !loading);
+    var total = Math.max(1, Number(state.entry.flowTotal) || 3);
+    var step = Math.max(0, Math.min(total, Number(state.entry.flowStep) || 0));
+    var percent = Math.round(step / total * 100);
+    var textEl = $('#flow-progress-text');
+    if (textEl) {
+      textEl.textContent = loading
+        ? step + '/' + total + ' ' + (state.entry.flowLabel || '確認しています…')
+        : '';
+    }
+    var percentEl = $('#flow-progress-percent');
+    if (percentEl) percentEl.textContent = percent + '%';
+    var bar = $('#flow-progress-bar');
+    if (bar) bar.style.width = percent + '%';
+  }
+
+  var errorEl = $('#flow-error');
+  if (errorEl) {
+    var message = state.entry.flowError || '';
+    errorEl.textContent = message;
+    errorEl.classList.toggle('hidden', !message);
+  }
+}
+
+/** カテゴリー・空域・地上警告・AI要約を1か所にまとめて描画する */
+function renderDecisionSummary() {
+  var card = $('#decision-summary');
+  if (!card) return;
+
+  var summary = buildDecisionSummary({
+    category: state.entry.category,
+    envResult: state.entry.envResult,
+    infraResult: state.entry.infraResult,
+    aiResult: state.entry.aiResult,
+    within30mChecked: isWithin30mChecked_()
+  });
+
+  var stateEl = $('#summary-state');
+  if (stateEl) {
+    var ui = state.entry.flowLoading
+      ? { text: '確認中', className: 'summary-state bg-blue-100 text-blue-800' }
+      : (SUMMARY_STATE_UI[summary.status] || SUMMARY_STATE_UI.unchecked);
+    stateEl.textContent = ui.text;
+    stateEl.className = ui.className;
+  }
+
+  var categoryEl = $('#summary-category');
+  if (categoryEl) {
+    categoryEl.textContent = summary.categoryLabel;
+    var code = summary.categoryCode;
+    var categoryClass = code === 'I' ? 'bg-teal-100 text-teal-800'
+      : (code === 'IIA' || code === 'IIB' ? 'bg-amber-100 text-amber-900'
+        : (code === 'III' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'));
+    categoryEl.className = 'rounded-full px-2.5 py-1 text-sm font-bold ' + categoryClass;
+  }
+
+  var metaEl = $('#summary-category-meta');
+  if (metaEl) metaEl.textContent = summary.categoryDetail;
+
+  var airspaceEl = $('#summary-airspace');
+  if (airspaceEl) {
+    airspaceEl.textContent = summary.airspace.text;
+    airspaceEl.className = 'min-w-0 text-sm font-semibold leading-relaxed ' +
+      (summary.airspace.level === 'regulated' ? 'text-amber-900'
+        : (summary.airspace.level === 'clear' ? 'text-sky-800'
+          : (summary.airspace.level === 'unknown' ? 'text-amber-800' : 'text-slate-600')));
+  }
+
+  var list = $('#summary-warnings');
+  if (list) {
+    list.innerHTML = '';
+    summary.warnings.forEach(function (warning) {
+      var li = document.createElement('li');
+      li.className = 'summary-warning ' + (
+        warning.level === 'danger' ? 'bg-rose-50 font-semibold text-rose-900 ring-1 ring-rose-200'
+          : (warning.level === 'info' ? 'bg-slate-50 text-slate-600 ring-1 ring-slate-200'
+            : 'bg-amber-50 font-semibold text-amber-900 ring-1 ring-amber-200'));
+      li.textContent = warning.text;
+      list.appendChild(li);
+    });
+  }
+
+  var aiEl = $('#summary-ai');
+  if (aiEl) {
+    aiEl.textContent = summary.aiText ? 'AI: ' + summary.aiText : '';
+    aiEl.classList.toggle('hidden', !summary.aiText);
+  }
+
+  renderFlowStatus();
+}
+
+/** 実行中のワンタップ確認を無効化し、進捗表示を初期化する */
+function stopRunAllFlow_() {
+  state.entry.flowSeq = (state.entry.flowSeq || 0) + 1;
+  state.entry.flowLoading = false;
+  state.entry.flowError = '';
+  state.entry.flowStep = 0;
+  state.entry.flowLabel = '';
+  setButtonBusy($('#btn-run-all'), false);
+  renderDecisionSummary();
+}
+
 /** Geolocation API のエラーコードを日本語にする */
 function geoErrorMessage(err) {
   var code = err && err.code;
@@ -6367,49 +6767,57 @@ function handleGpsLocate() {
     toast('この環境では位置情報を利用できません。緯度・経度を手入力してください。', 'warn');
     var manualFallback = $('#takeoff-manual');
     if (manualFallback) manualFallback.open = true;
-    return;
+    return Promise.resolve(false);
   }
 
   setButtonBusy(btn, true);
   if (status) status.textContent = '現在地を取得しています…';
 
-  navigator.geolocation.getCurrentPosition(function (position) {
-    var lat = Number(Number(position.coords.latitude).toFixed(6));
-    var lng = Number(Number(position.coords.longitude).toFixed(6));
-    setGeoFields(lat, lng);
-    setActionMeta('#gps-meta', 'GPS（端末）');
-    state.entry.geoSource = 'gps';
-    renderGeoFallbackWarning({ matchType: 'exact', candidateTitles: [] });
-    if (status) status.textContent = '現在地: ' + lat + ', ' + lng + ' / 住所を取得しています…';
-
-    reverseGeocode(lat, lng).then(function (res) {
-      var address = res && (res.address || res.formattedAddress);
-      if (!address) {
-        setActionMeta('#gps-meta', 'GPS（座標のみ）');
-        toast('現在地の座標を入力しました（住所は取得できませんでした）。', 'success');
+  return new Promise(function (resolve) {
+    navigator.geolocation.getCurrentPosition(function (position) {
+      var lat = Number(Number(position.coords.latitude).toFixed(6));
+      var lng = Number(Number(position.coords.longitude).toFixed(6));
+      if (!setGeoFields(lat, lng)) {
+        setButtonBusy(btn, false);
+        resolve(false);
         return;
       }
-      $('#flight-takeoff-place').value = address;
-      clearFieldError('flight-takeoff-place');
-      setActionMeta('#gps-meta', 'GPS + 逆ジオコーダー');
-      syncTakeoffSummary();
-      if (status) status.textContent = address;
-      toast('現在地の住所と座標を入力しました。', 'success');
-    }).catch(function (err) {
-      setActionMeta('#gps-meta', 'GPS（座標のみ）');
-      if (status) status.textContent = '座標のみ入力しました（住所は取得できませんでした）。';
-      toast((err && err.message) || '座標は入力しましたが、住所を取得できませんでした。', 'warn');
-    }).then(function () {
+      setActionMeta('#gps-meta', 'GPS（端末）');
+      state.entry.geoSource = 'gps';
+      renderGeoFallbackWarning({ matchType: 'exact', candidateTitles: [] });
+      if (status) status.textContent = '現在地: ' + lat + ', ' + lng + ' / 住所を取得しています…';
+
+      reverseGeocode(lat, lng).then(function (res) {
+        var address = res && (res.address || res.formattedAddress);
+        if (!address) {
+          setActionMeta('#gps-meta', 'GPS（座標のみ）');
+          toast('現在地の座標を入力しました（住所は取得できませんでした）。', 'success');
+          return;
+        }
+        $('#flight-takeoff-place').value = address;
+        clearFieldError('flight-takeoff-place');
+        setActionMeta('#gps-meta', 'GPS + 逆ジオコーダー');
+        syncTakeoffSummary();
+        if (status) status.textContent = address;
+        toast('現在地の住所と座標を入力しました。', 'success');
+      }).catch(function (err) {
+        setActionMeta('#gps-meta', 'GPS（座標のみ）');
+        if (status) status.textContent = '座標のみ入力しました（住所は取得できませんでした）。';
+        toast((err && err.message) || '座標は入力しましたが、住所を取得できませんでした。', 'warn');
+      }).then(function () {
+        setButtonBusy(btn, false);
+        resolve(true);
+      });
+    }, function (err) {
+      if (status) status.textContent = '';
       setButtonBusy(btn, false);
-    });
-  }, function (err) {
-    if (status) status.textContent = '';
-    setButtonBusy(btn, false);
-    toast(geoErrorMessage(err), 'warn');
-    // 位置情報を取れない環境では手入力しかないため、折りたたみを開いて導線を残す
-    var manual = $('#takeoff-manual');
-    if (manual) manual.open = true;
-  }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      toast(geoErrorMessage(err), 'warn');
+      // 位置情報を取れない環境では手入力しかないため、折りたたみを開いて導線を残す
+      var manual = $('#takeoff-manual');
+      if (manual) manual.open = true;
+      resolve(false);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  });
 }
 
 /**
@@ -6527,6 +6935,7 @@ function resetEnvResult() {
   if (sunCard) sunCard.classList.add('hidden');
 
   envSetStatus('');
+  renderDecisionSummary();
 }
 
 /** 現場環境のステータス文言を更新する */
@@ -6755,18 +7164,19 @@ function renderEnvResult(result) {
 
   // 座標が揃っていれば周辺マップも更新する（AI 診断のキャプチャ対象）。
   refreshEnvMap();
+  renderDecisionSummary();
 }
 
 /** 離着陸座標から現場環境を取得する（「🌦 現場環境を取得」） */
 function handleFetchEnvironment() {
-  if (state.entry.envLoading) return;
+  if (state.entry.envLoading) return Promise.resolve(false);
 
   var lat = $('#flight-lat').value;
   var lng = $('#flight-lng').value;
   if (lat === '' || lng === '') {
     toast('先に緯度・経度を入力するか「📍 現在地から住所を取得 (GPS)」で取得してください。', 'warn');
     focusInputRevealing('#flight-lat');
-    return;
+    return Promise.resolve(false);
   }
 
   var btn = $('#btn-env');
@@ -6775,8 +7185,9 @@ function handleFetchEnvironment() {
   setButtonBusy(btn, true);
   envSetStatus('天候・標高・DID を取得しています…（数秒）');
 
-  fetchEnvironment(Number(lat), Number(lng)).then(function (res) {
-    if (seq !== state.entry.reqSeq) return; // クリア済みの応答は破棄する
+  var completed = false;
+  return fetchEnvironment(Number(lat), Number(lng)).then(function (res) {
+    if (seq !== state.entry.reqSeq) return false; // クリア済みの応答は破棄する
     renderEnvResult(res);
     var regulations = (res && res.regulations) || {};
     var added = applyEnvDidFlag(regulations.isDID);
@@ -6816,14 +7227,19 @@ function handleFetchEnvironment() {
       !!(sunInfo && (sunInfo.isNight || sunInfo.twilight));
     toast('現場環境を取得しました' + (notes.length ? '。' + notes.join(' / ') : '') + '。',
       warn ? 'warn' : 'success');
+    completed = true;
+    return true;
   }).catch(function (err) {
-    if (seq !== state.entry.reqSeq) return;
+    if (seq !== state.entry.reqSeq) return false;
     envSetStatus(err.message || '現場環境を取得できませんでした。', true);
     toast(err.message || '現場環境を取得できませんでした。', 'error');
-  }).then(function () {
-    if (seq !== state.entry.reqSeq) return; // クリア後にボタン状態を触らない
+    return false;
+  }).then(function (ok) {
+    if (seq !== state.entry.reqSeq) return false; // クリア後にボタン状態を触らない
     state.entry.envLoading = false;
     setButtonBusy(btn, false);
+    renderDecisionSummary();
+    return completed && ok === true;
   });
 }
 
@@ -6890,6 +7306,7 @@ function clearInfraResultDisplay() {
     category.textContent = '';
     category.className = 'mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold';
   }
+  renderDecisionSummary();
 }
 
 /** 周辺インフラの判定結果をリセットする */
@@ -7145,6 +7562,7 @@ function renderInfraResult(result) {
   renderInfraBuildingWarning();
 
   setActionMeta('#infra-meta', 'OpenStreetMap / Overpass API');
+  renderDecisionSummary();
 }
 
 /** 「人または物件から30m未満」のチェック状態を取得する */
@@ -7273,14 +7691,14 @@ function isRetryableInfraError(err) {
 
 /** 周辺インフラのリスクを BFF 経由で確認する */
 function handleCheckInfrastructure() {
-  if (state.entry.infraLoading) return;
+  if (state.entry.infraLoading) return Promise.resolve({ ok: false, fatal: false, error: '' });
 
   var lat = $('#flight-lat').value;
   var lng = $('#flight-lng').value;
   if (lat === '' || lng === '') {
     toast('先に緯度・経度を入力するか「📍 現在地から住所を取得 (GPS)」で取得してください。', 'warn');
     focusInputRevealing('#flight-lat');
-    return;
+    return Promise.resolve({ ok: false, fatal: true, error: '座標が未入力です。' });
   }
 
   var la = Number(lat);
@@ -7288,11 +7706,12 @@ function handleCheckInfrastructure() {
   if (!isFinite(la) || !isFinite(ln) || la < -90 || la > 90 || ln < -180 || ln > 180) {
     toast('緯度・経度の範囲が不正です（緯度 -90〜90 / 経度 -180〜180）。', 'warn');
     focusInputRevealing('#flight-lat');
-    return;
+    return Promise.resolve({ ok: false, fatal: true, error: '緯度・経度の範囲が不正です。' });
   }
 
   var btn = $('#btn-infra-check');
   var seq = state.entry.infraSeq;
+  var outcome = { ok: false, fatal: false, error: '' };
   var requestLat = la.toFixed(6);
   var requestLng = ln.toFixed(6);
 
@@ -7312,7 +7731,7 @@ function handleCheckInfrastructure() {
     return requestInfraResult(url, timeoutMs);
   }
 
-  attempt(INFRA_TIMEOUT_MS).catch(function (err) {
+  return attempt(INFRA_TIMEOUT_MS).catch(function (err) {
     if (!isRetryableInfraError(err) || seq !== state.entry.infraSeq) throw err;
     // Tailscale / ローカルネットワークの一時的な切断で無応答になることがある。
     // 1回だけ短いタイムアウトで再試行し、復帰直後の取りこぼしを防ぐ。
@@ -7326,6 +7745,7 @@ function handleCheckInfrastructure() {
   }).then(function (res) {
     if (seq !== state.entry.infraSeq) return; // 座標変更・クリア後の応答は破棄する
     renderInfraResult(res);
+    outcome = { ok: true, fatal: false, error: '' };
 
     // 法定の特定飛行（DID・空港周辺）だけをチェックへ反映する。
     // 送電線・鉄塔は安全上の要確認であり、法令上の特定飛行ではない。
@@ -7387,6 +7807,7 @@ function handleCheckInfrastructure() {
   }).catch(function (err) {
     if (seq !== state.entry.infraSeq) return;
     var elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+    var fatal = isRetryableInfraError(err);
     var message;
     if (err && err.name === 'AbortError') {
       message = '周辺インフラの確認がタイムアウトしました（' + elapsed + '秒）。'
@@ -7397,6 +7818,7 @@ function handleCheckInfrastructure() {
     } else {
       message = (err && err.message) || '周辺インフラを確認できませんでした。';
     }
+    outcome = { ok: false, fatal: fatal, error: message };
     clearInfraResultDisplay();
     infraSetStatus(message, true);
     toast(message, 'error');
@@ -7408,6 +7830,7 @@ function handleCheckInfrastructure() {
       // 座標変更で破棄された古い応答。新しい要求が無ければボタンだけ戻す。
       setButtonBusy(btn, false);
     }
+    return outcome;
   });
 }
 
@@ -7831,8 +8254,11 @@ function setAiButtonsBusy(busy) {
 /** AI 診断の表示をリセットする */
 function resetAiResult() {
   state.entry.aiLoading = false;
+  state.entry.aiResult = null;
   var box = $('#ai-result');
   if (box) box.classList.add('hidden');
+  var full = $('#ai-full');
+  if (full) full.open = false;
   var thumb = $('#ai-thumb');
   if (thumb) {
     thumb.removeAttribute('src');
@@ -7846,12 +8272,14 @@ function resetAiResult() {
   if (meta) meta.textContent = '';
   aiSetStatus('');
   setAiButtonsBusy(false);
+  renderDecisionSummary();
 }
 
 /** AI 診断の結果を描画する（診断文はプレーンテキストとして扱う） */
 function renderAiResult(result, image) {
   var box = $('#ai-result');
   if (!box || !result) return;
+  state.entry.aiResult = result;
   box.classList.remove('hidden');
 
   var thumb = $('#ai-thumb');
@@ -7875,6 +8303,7 @@ function renderAiResult(result, image) {
 
   var summary = $('#ai-summary');
   if (summary) summary.textContent = result.diagnosis || '';
+  renderDecisionSummary();
 }
 
 /** 入力値を数値または null に変換する（空文字は null） */
@@ -8128,11 +8557,15 @@ function requestAiDiagnosis(source, image) {
     }).catch(function (err) {
       if (timer) clearTimeout(timer);
       if (err && err.name === 'AbortError') {
-        reject(new Error('AI 診断がタイムアウトしました。時間をおいて再試行してください。'));
+        var timeoutError = new Error('AI 診断がタイムアウトしました。時間をおいて再試行してください。');
+        timeoutError.fatal = true;
+        reject(timeoutError);
         return;
       }
       if (err && err.name === 'TypeError') {
-        reject(new Error('BFF に接続できませんでした。サーバーが起動しているか確認してください。'));
+        var networkError = new Error('BFF に接続できませんでした。サーバーが起動しているか確認してください。');
+        networkError.fatal = true;
+        reject(networkError);
         return;
       }
       reject(err);
@@ -8249,17 +8682,18 @@ function handleAiMap() {
 
 /** 周辺情報（気象・標高・DID・インフラ）での AI 診断 */
 function handleAiSatellite() {
-  if (state.entry.aiLoading) return;
+  if (state.entry.aiLoading) return Promise.resolve({ ok: false, fatal: false, error: '' });
 
   var lat = $('#flight-lat').value;
   var lng = $('#flight-lng').value;
   if (lat === '' || lng === '') {
     toast('先に緯度・経度を入力するか「📍 現在地から住所を取得 (GPS)」で取得してください。', 'warn');
     focusInputRevealing('#flight-lat');
-    return;
+    return Promise.resolve({ ok: false, fatal: true, error: '座標が未入力です。' });
   }
 
   var seq = state.entry.reqSeq;
+  var outcome = { ok: false, fatal: false, error: '' };
   var hasContext = !!(state.entry.envResult || state.entry.infraResult);
   state.entry.aiLoading = true;
   setAiButtonsBusy(true);
@@ -8267,24 +8701,161 @@ function handleAiSatellite() {
     ? 'AIが診断中です…（最大30秒）'
     : '現場環境が未取得です。入力情報のみでAIが診断します…');
 
-  requestAiDiagnosis('conditions', null).then(function (res) {
-    if (seq !== state.entry.reqSeq) return; // クリア済みの応答は破棄する
+  return requestAiDiagnosis('conditions', null).then(function (res) {
+    if (seq !== state.entry.reqSeq) return false; // クリア済みの応答は破棄する
     renderAiResult(res, null);
     setActionMeta('#ai-meta', 'Gemini（BFF・周辺情報）');
     aiSetStatus('AI診断が完了しました。', false);
     toast('AI診断が完了しました。', 'success');
+    outcome = { ok: true, fatal: false, error: '' };
+    return true;
   }).catch(function (err) {
-    if (seq !== state.entry.reqSeq) return;
-    aiSetStatus(err.message || 'AI 診断に失敗しました。', true);
-    toast(err.message || 'AI 診断に失敗しました。', 'error');
-  }).then(function () {
-    if (seq !== state.entry.reqSeq) return;
+    if (seq !== state.entry.reqSeq) return false;
+    var message = err.message || 'AI 診断に失敗しました。';
+    outcome = { ok: false, fatal: !!(err && err.fatal), error: message };
+    aiSetStatus(message, true);
+    toast(message, 'error');
+    return false;
+  }).then(function (ok) {
+    if (seq !== state.entry.reqSeq) return outcome;
     state.entry.aiLoading = false;
     setAiButtonsBusy(false);
+    renderDecisionSummary();
+    return outcome;
   });
 }
 
-/** 現場写真での AI 診断（選択された画像を圧縮して送信） */
+/** 入力済みの緯度・経度が有効か（ワンタップ確認で GPS を省略できるか） */
+function hasValidFlightCoords_() {
+  var lat = aiNumberOrNull($('#flight-lat').value);
+  var lng = aiNumberOrNull($('#flight-lng').value);
+  if (lat === null || lng === null) return false;
+  return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+
+/** ワンタップ確認の現在ステップを表示へ反映する */
+function setRunAllStep_(label) {
+  state.entry.flowStep = Math.min(state.entry.flowTotal, state.entry.flowStep + 1);
+  state.entry.flowLabel = label || '';
+  renderDecisionSummary();
+}
+
+/**
+ * GPS → 現場環境 → 周辺インフラ → AI診断を順に実行する。
+ *
+ * 既に座標があれば GPS は省略する。env / infra / AI の一部失敗は継続し、
+ * GPS 失敗・BFF への接続失敗（TypeError/AbortError）は停止する。
+ * 30m未満チェックの自動ONやカテゴリーの自動引き上げは行わない。
+ *
+ * @return {Promise<boolean>} 最後まで実行できたら true
+ */
+function handleRunAllCheck() {
+  if (state.entry.flowLoading) return Promise.resolve(false);
+  if (state.entry.saving || state.entry.savingPreflight) {
+    toast('保存中です。完了してから実行してください。', 'warn');
+    return Promise.resolve(false);
+  }
+
+  var seq = (state.entry.flowSeq || 0) + 1;
+  state.entry.flowSeq = seq;
+  var hasCoords = hasValidFlightCoords_();
+  state.entry.flowLoading = true;
+  state.entry.flowError = '';
+  state.entry.flowStep = 0;
+  state.entry.flowTotal = hasCoords ? 3 : 4;
+  state.entry.flowLabel = hasCoords ? '入力済み座標を使用' : '現在地を取得';
+  var btn = $('#btn-run-all');
+  setButtonBusy(btn, true);
+  var toastRoot = $('#toast');
+  if (toastRoot) toastRoot.innerHTML = '';
+  renderDecisionSummary();
+
+  function stillCurrent() {
+    if (seq !== state.entry.flowSeq) {
+      var cancelled = new Error('確認を中断しました。');
+      cancelled.cancelled = true;
+      throw cancelled;
+    }
+  }
+
+  return Promise.resolve().then(function () {
+    if (hasCoords) return true;
+    return handleGpsLocate().then(function (ok) {
+      stillCurrent();
+      if (!ok) throw new Error('現在地を取得できませんでした。位置情報の許可を確認するか、手動で座標を入力してください。');
+      return true;
+    });
+  }).then(function () {
+    stillCurrent();
+    setRunAllStep_('現場環境を確認');
+    return handleFetchEnvironment().then(function () {
+      stillCurrent();
+      // 現場環境の一部が取れなくても、周辺インフラ・AIへ進む（未確認はサマリーに残る）。
+      return true;
+    });
+  }).then(function () {
+    stillCurrent();
+    setRunAllStep_('周辺インフラを確認');
+    return handleCheckInfrastructure().then(function (outcome) {
+      stillCurrent();
+      if (!outcome || !outcome.ok) {
+        if (outcome && outcome.fatal) throw new Error(outcome.error || '周辺インフラの確認を中断しました。');
+        // 部分的失敗は継続（結果カードとサマリーに未確認として残る）。
+      }
+      return true;
+    });
+  }).then(function () {
+    stillCurrent();
+    setRunAllStep_('AI診断を実行');
+    return handleAiSatellite().then(function (outcome) {
+      stillCurrent();
+      if (!outcome || !outcome.ok) {
+        if (outcome && outcome.fatal) throw new Error(outcome.error || 'AI診断を中断しました。');
+        // 部分的失敗は継続（#ai-status に理由が残る）。
+      }
+      return true;
+    });
+  }).then(function () {
+    stillCurrent();
+    state.entry.flowStep = state.entry.flowTotal;
+    state.entry.flowLabel = '完了';
+    state.entry.flowLoading = false;
+    state.entry.flowError = '';
+    setButtonBusy(btn, false);
+    renderDecisionSummary();
+
+    var summaryEl = $('#decision-summary');
+    if (summaryEl) summaryEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 完了はサマリー自体で示す（トーストは重ねない）。
+    return true;
+  }).catch(function (err) {
+    if (err && err.cancelled) return false;
+    state.entry.flowLoading = false;
+    state.entry.flowError = (err && err.message) || 'まとめて確認を完了できませんでした。';
+    setButtonBusy(btn, false);
+    renderDecisionSummary();
+    toast(state.entry.flowError, 'error');
+    return false;
+  }).then(function (ok) {
+    if (seq !== state.entry.flowSeq) return ok;
+    // 途中で stopRunAllFlow_() が走っていなければ、終了状態を確定する。
+    if (state.entry.flowLoading) {
+      state.entry.flowLoading = false;
+      setButtonBusy(btn, false);
+      renderDecisionSummary();
+    }
+    return ok;
+  });
+}
+
+/** 判断サマリーからフェーズ1の詳細（現場環境・周辺リスク）へ移動する */
+function handleShowSummaryDetails() {
+  var phase1 = $('#phase1');
+  if (phase1) phase1.open = true;
+  var target = $('#step2-title') || phase1;
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function handleAiPhotoSelected(file) {
   if (!file || state.entry.aiLoading) return;
 
@@ -8662,6 +9233,11 @@ function bindEvents() {
   $('#btn-geo').addEventListener('click', handleGeoLookup);
   $('#btn-geocode').addEventListener('click', handleAddressGeocode);
   $('#btn-gps').addEventListener('click', handleGpsLocate);
+
+  var runAllBtn = $('#btn-run-all');
+  if (runAllBtn) runAllBtn.addEventListener('click', handleRunAllCheck);
+  var summaryDetailsBtn = $('#btn-summary-details');
+  if (summaryDetailsBtn) summaryDetailsBtn.addEventListener('click', handleShowSummaryDetails);
 
   // 手動入力は折りたたんであるため、現在値が分かるよう要約行を入力のたびに更新する。
   ['#flight-takeoff-place', '#flight-lat', '#flight-lng'].forEach(function (sel) {

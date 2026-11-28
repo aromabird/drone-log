@@ -33,7 +33,9 @@ const {
   parseDraft,
   summarizeSunTimes,
   shouldAutoCheckNight,
-  summarizeBuildingProximity
+  summarizeBuildingProximity,
+  summarizeAiDiagnosis,
+  buildDecisionSummary
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -210,4 +212,75 @@ test('summarizeBuildingProximity: 30m以内の建物を警告し、チェック�
   assert.match(unknownPartial.title, /一部未確認/);
   assert.match(unknownPartial.text, /建物4件/);
   assert.match(unknownPartial.text, /最寄り約6m/);
+});
+
+test('summarizeAiDiagnosis: Markdown を落として1行にし、長文は切り詰める', () => {
+  assert.equal(summarizeAiDiagnosis(null), '');
+  assert.equal(summarizeAiDiagnosis('   '), '');
+  assert.equal(summarizeAiDiagnosis('## 総合判定\n- **電線**に注意してください。'),
+    '電線に注意してください。');
+  assert.equal(summarizeAiDiagnosis('1. 周囲に歩行者なし\r\n2. 電柱あり'),
+    '周囲に歩行者なし');
+  assert.equal(summarizeAiDiagnosis('あ'.repeat(20), 10),
+    'あああああああああ…');
+});
+
+test('buildDecisionSummary: 未確認・一部確認・要確認を区別し、最大3件に絞る', () => {
+  const category = { category: 'I', label: 'カテゴリーⅠ', reasons: [] };
+
+  const initial = buildDecisionSummary({ category });
+  assert.equal(initial.status, 'unchecked');
+  assert.equal(initial.categoryLabel, 'カテゴリーⅠ');
+  assert.equal(initial.airspace.level, 'unchecked');
+  assert.equal(initial.warnings.length, 1);
+  assert.match(initial.warnings[0].text, /未確認/);
+  assert.equal(initial.aiText, '');
+
+  const envOnly = buildDecisionSummary({
+    category,
+    envResult: { regulations: { isDID: true }, sun_times: null }
+  });
+  assert.equal(envOnly.status, 'partial');
+  assert.equal(envOnly.airspace.level, 'regulated');
+  assert.match(envOnly.airspace.text, /DID内/);
+
+  const attention = buildDecisionSummary({
+    category: { category: 'IIB', label: 'カテゴリーⅡB', reasons: ['DID', '30m未満'] },
+    envResult: {
+      regulations: { isDID: true },
+      sun_times: { sunrise: '06:20', sunset: '16:31', is_night: true }
+    },
+    infraResult: {
+      legal_flags: [{ key: 'did', label: 'DID' }],
+      is_did: true,
+      power_risk_level: 'high',
+      power_risk_detected: true,
+      nearby_buildings_30m_count: 2,
+      nearest_building_30m_m: 12,
+      buildings_30m_unknown: false,
+      sun_times: { sunrise: '06:20', sunset: '16:31', is_night: true }
+    },
+    aiResult: { diagnosis: '## 総合判定\n- 送電線と建物に注意' },
+    within30mChecked: false
+  });
+  assert.equal(attention.status, 'attention');
+  assert.equal(attention.categoryCode, 'IIB');
+  assert.match(attention.categoryDetail, /DID/);
+  assert.equal(attention.airspace.level, 'regulated');
+  assert.match(attention.airspace.text, /特定飛行 1項目/);
+  assert.equal(attention.warnings.length, 3);
+  assert.equal(attention.warnings[0].level, 'danger');
+  assert.match(attention.warnings.map((w) => w.text).join(' '), /送電線|夜間/);
+  assert.equal(attention.aiText, '送電線と建物に注意');
+
+  const clear = buildDecisionSummary({
+    category,
+    envResult: { regulations: { isDID: false }, sun_times: null },
+    infraResult: { legal_flags: [], is_did: false, power_risk_level: 'none' }
+  });
+  assert.equal(clear.status, 'ready');
+  assert.equal(clear.airspace.level, 'clear');
+  assert.equal(clear.warnings.length, 1);
+  assert.equal(clear.warnings[0].level, 'info');
+  assert.match(clear.warnings[0].text, /自動検知なし/);
 });

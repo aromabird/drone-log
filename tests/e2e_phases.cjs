@@ -184,6 +184,14 @@ function pageStubs(seed) {
         sun_times: sunTimes()
       });
     }
+    if (url.indexOf('/api/diagnose') !== -1) {
+      return json(window.__testDiagnosis || {
+        diagnosis: '## 総合判定\n- 周辺に電線と建物があります。\n- 30m距離を現地で確認してください。',
+        model: 'gemini-test',
+        source: 'conditions',
+        generated_at: '2026-11-15T12:40:00+09:00'
+      });
+    }
     return originalFetch(input, init);
   };
 
@@ -191,6 +199,7 @@ function pageStubs(seed) {
     configurable: true,
     value: {
       getCurrentPosition(success) {
+        window.__gpsCalls = (window.__gpsCalls || 0) + 1;
         success({ coords: { latitude: 35.681236, longitude: 139.767125 } });
       }
     }
