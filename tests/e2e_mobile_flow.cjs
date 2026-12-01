@@ -244,7 +244,7 @@ async function main() {
     assert(/^[✅⚠️📝]/.test(transition2.summary), '「フェーズ2へ進む」で要約が更新されていません');
     console.log('4) ウィザード移動 / フェーズ1の自動要約・折りたたみ OK:', transition2.summary);
 
-    // 4b) フェーズ1を開き直しても、フェーズ2で入力すると再度要約して閉じる
+    // 4b) 単一フェーズ表示: フェーズ1を開き直しても、フェーズ2へ移ると要約して閉じる
     await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="1"]').click());
     await page.waitForFunction(() => document.querySelector('#phase1').open === true);
     await page.evaluate(() => {
@@ -252,8 +252,10 @@ async function main() {
       inspector.value = 'テスト 太郎';
       inspector.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await page.waitForFunction(() => document.querySelector('#phase1').open === false);
-    console.log('4b) フェーズ2の入力でフェーズ1を自動折りたたみ OK');
+    await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="2"]').click());
+    await page.waitForFunction(() =>
+      document.querySelector('#phase1').open === false && document.querySelector('#phase2').open === true);
+    console.log('4b) 単一フェーズ表示（フェーズ2へ移るとフェーズ1を要約して閉じる）OK');
 
     // 5) 以降のレイアウト計測のためフェーズ1を再度開く
     await page.evaluate(() => document.querySelector('#phase-wizard [data-phase-target="1"]').click());

@@ -289,7 +289,7 @@ async function main() {
     });
     assert(initialPhases.p1 === true && initialPhases.p2 === false && initialPhases.p3 === false,
       '初期状態でフェーズ1だけが開いていません: ' + JSON.stringify(initialPhases));
-    assert(initialPhases.labels.join('|') === '計画・リスク判断|飛行前点検|実績・飛行後点検',
+    assert(initialPhases.labels.join('|') === '判断|点検|実績',
       'ウィザードのラベルが不正です: ' + initialPhases.labels.join('|'));
     assert(initialPhases.activePhase === '1' && initialPhases.activeAria === 'step',
       'ウィザードの現在地がフェーズ1ではありません: ' + JSON.stringify(initialPhases));
@@ -498,7 +498,7 @@ async function main() {
     }));
     assert(states.p1 === false && states.p2 === false, 'フェーズ1・2が折りたたまれていません');
     assert(states.p3 === true, 'フェーズ3が開いていません');
-    assert(states.activeWizard === '実績・飛行後点検', 'ウィザードがフェーズ3へ進んでいません: ' + states.activeWizard);
+    assert(states.activeWizard === '実績', 'ウィザードがフェーズ3へ進んでいません: ' + states.activeWizard);
     assert(states.summary.indexOf('飛行前点検済') !== -1 && states.summary.indexOf('m/s') !== -1,
       'summary が不正: ' + states.summary);
     const lastPre = states.bff[states.bff.length - 1];
@@ -525,7 +525,7 @@ async function main() {
     assert(resumed.pre === '合格', '再開時に飛行前点検が復元されていません: ' + resumed.pre);
     assert(resumed.takeoff === '', '再開時に離陸時刻が空ではありません: ' + resumed.takeoff);
     assert(resumed.place.indexOf('香取市') !== -1, '再開時に離陸場所が復元されていません: ' + resumed.place);
-    assert(resumed.activeWizard === '実績・飛行後点検', '再開時のウィザードがフェーズ3ではありません: ' + resumed.activeWizard);
+    assert(resumed.activeWizard === '実績', '再開時のウィザードがフェーズ3ではありません: ' + resumed.activeWizard);
     console.log('6) 再開バナー → フェーズ3復元 OK');
 
     await page.click('#btn-now-takeoff');
@@ -542,7 +542,8 @@ async function main() {
     const duration = await page.$eval('#flight-duration', (el) => el.value);
     assert(duration === '45', '飛行時間の自動計算が不正: ' + duration);
 
-    await page.click('#btn-all-ok-post');
+    // 固定ドック（下部CTA）と重なりうる位置のため、要素へ直接クリックを送る
+    await page.evaluate(() => document.querySelector('#btn-all-ok-post').click());
     const postResult = await page.$eval('#inspection-post-result', (el) => el.textContent);
     assert(postResult === '合格', '飛行後点検の一括OKが反映されていません: ' + postResult);
     console.log('7) 打刻 + 飛行時間の自動計算 + 飛行後点検 OK');

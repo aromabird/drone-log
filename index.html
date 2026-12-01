@@ -64,7 +64,8 @@
       min-height: 3rem;
       padding: 0.75rem 1rem !important;
     }
-    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step) {
+    /* 小型コントロール（ヘルプ・チップ・固定ドックのCTA・地図ズーム）は 3rem 強制の対象外。 */
+    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.dock-cta):not(.map-zoom) {
       height: auto !important;
       min-height: 3rem !important;
       padding: 0.75rem 1rem !important;
@@ -127,10 +128,16 @@
     .action-meta { margin-top: .3rem; font-size: .75rem; line-height: 1.4; color: #475569; }
     .action-meta:empty { display: none; }
     /* 判断サマリー: 折りたたみ時も最初に目に入る意思決定エリア */
-    #decision-summary { scroll-margin-top: 5.5rem; }
-    #phase-wizard { scroll-margin-top: 6rem; }
+    #decision-summary { scroll-margin-top: 4.5rem; }
+    #phase-wizard { scroll-margin-top: 4.5rem; }
     .summary-state { border-radius: 9999px; padding: .2rem .7rem; font-size: .75rem; font-weight: 800; white-space: nowrap; }
-    .summary-warning { border-radius: .6rem; padding: .4rem .55rem; font-size: .8125rem; line-height: 1.45; }
+    /* 警告は縦積みの長文ではなく、折り返し可能なチップで高さを抑える。 */
+    #summary-warnings { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .summary-warning {
+      max-width: 100%; border-radius: 9999px; padding: .15rem .55rem;
+      font-size: .75rem; line-height: 1.35; overflow-wrap: anywhere;
+    }
+    #summary-ai:not(.hidden) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .flow-track { height: .5rem; overflow: hidden; border-radius: 9999px; background: #e2e8f0; }
     .flow-fill { height: 100%; width: 0; border-radius: 9999px; background: #2563eb; transition: width .2s ease; }
     details > summary { min-height: 44px; }
@@ -147,27 +154,27 @@
     }
     .phase-summary .phase-state { font-size: .8rem; font-weight: 600; color: #475569; }
     .phase[open] > .phase-summary { background: #f8fafc; }
-    /* フェーズ移動: 390px幅でも3列に収め、各ボタンは48px以上を確保する。 */
+    /* フェーズ移動: 画面上部に貼り付く単一フェーズ・ステッパー（390px幅で3列）。 */
     .phase-wizard {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem;
     }
     .phase-step {
-      display: flex; min-height: 52px; min-width: 0; flex-direction: column;
-      align-items: flex-start; justify-content: center; gap: .1rem;
-      padding: .4rem .35rem; border-radius: .85rem; border: 1px solid #e2e8f0;
+      display: flex; min-height: 48px; min-width: 0; flex-direction: row;
+      align-items: center; justify-content: center; gap: .3rem;
+      padding: .3rem .35rem; border-radius: .8rem; border: 1px solid #e2e8f0;
       background: #fff; color: #475569; text-align: left;
       box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
       transition: background-color .15s ease, border-color .15s ease;
     }
     /* 全体の button パディング（1rem）より優先し、3列でも文字を収める。 */
     button.phase-step {
-      min-height: 56px !important; padding: .35rem .3rem !important;
+      min-height: 48px !important; padding: .25rem .3rem !important;
     }
     .phase-step__num {
-      font-size: .62rem; font-weight: 800; line-height: 1.1; color: #64748b;
+      font-size: .6rem; font-weight: 800; line-height: 1.1; color: #64748b; flex: none;
     }
     .phase-step__title {
-      font-size: .68rem; font-weight: 800; line-height: 1.2; color: #0f172a;
+      font-size: .82rem; font-weight: 800; line-height: 1.2; color: #0f172a;
       overflow-wrap: anywhere;
     }
     .phase-step.is-active {
@@ -182,6 +189,84 @@
     .phase-step.is-complete:not(.is-active) .phase-step__num::after { content: ' ✓'; }
     .phase-step:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
     .action-banner { border-radius: 1rem; padding: .75rem 1rem; }
+
+    /* =========================================================================
+     * モバイル・ファースト（390×844 / 片手操作）
+     *  - 上部: フェーズステッパーだけを貼り付ける
+     *  - 下部: フェーズ連動CTA + 3項目ナビの固定ドック
+     * ========================================================================= */
+    .help-btn {
+      display: inline-flex; width: 44px; min-width: 44px; height: 44px; flex: none;
+      align-items: center; justify-content: center; border-radius: 9999px;
+      border: 1px solid #cbd5e1; background: #fff; color: #0369a1;
+      font-size: .875rem; font-weight: 800; line-height: 1;
+    }
+    .help-btn:active { background: #e0f2fe; }
+    .chip-btn {
+      display: inline-flex; min-height: 44px; align-items: center; gap: .35rem;
+      padding: 0 .7rem; border-radius: .75rem; border: 1px solid #cbd5e1; background: #fff;
+      font-size: .8125rem; font-weight: 700; color: #334155;
+    }
+    .chip-btn:active { background: #f1f5f9; }
+    .text-help-btn {
+      display: inline-flex; min-height: 44px; align-items: center; gap: .3rem;
+      padding: 0 .1rem; background: none; border: 0; color: #0369a1;
+      font-size: .8125rem; font-weight: 700; text-decoration: underline; text-underline-offset: 2px;
+    }
+    /* ステッパーは画面上部に固定（本文は下を流れる） */
+    #phase-wizard {
+      position: sticky; top: 0; z-index: 30;
+      margin-top: .4rem; padding: .3rem 0 .45rem;
+      background: linear-gradient(180deg, #f1f5f9 74%, rgba(241, 245, 249, 0));
+      backdrop-filter: blur(6px);
+    }
+    /* 固定ステッパー（約64px）に隠れないよう、スクロール位置をずらす */
+    #phase1 section, #phase2 section, #phase3 section { scroll-margin-top: 4.75rem; }
+    #step2-title, #step5-title, #step4-title,
+    input, select, textarea { scroll-margin-top: 5rem; }
+    /* 固定ドック: フェーズCTA + ボトムナビ */
+    #bottom-dock {
+      position: fixed; inset: auto 0 0 0; z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom);
+      background: rgba(255, 255, 255, .97);
+      border-top: 1px solid #e2e8f0;
+      box-shadow: 0 -6px 16px rgba(15, 23, 42, .07);
+      backdrop-filter: blur(10px);
+    }
+    .phase-action-bar { padding: .4rem .7rem 0; }
+    /* CTAの表示切替は hidden 属性で行う（display:flex に勝たせる） */
+    #phase-action-bar [hidden] { display: none !important; }
+    #phase-cta-hint {
+      margin: .15rem 0 0; text-align: center;
+      font-size: .6875rem; font-weight: 700; line-height: 1.3; color: #64748b;
+    }
+    button.dock-cta {
+      width: 100%; min-height: 52px !important; height: 52px !important;
+      align-items: center; justify-content: center; gap: .4rem;
+      padding: 0 .75rem !important; border-radius: .9rem;
+      font-size: .95rem !important; font-weight: 800 !important; line-height: 1.1 !important;
+    }
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem;
+      padding: .2rem .5rem .4rem;
+    }
+    .bottom-nav .tab-btn {
+      display: flex; min-height: 48px; flex-direction: column;
+      align-items: center; justify-content: center; gap: .15rem;
+      padding: .15rem; border-radius: .8rem; line-height: 1.1;
+      font-size: .6875rem; font-weight: 700; color: #64748b;
+    }
+    .bottom-nav .tab-btn i { font-size: 1rem; }
+    .bottom-nav .tab-btn.tab-active { background: #eff6ff; color: #0f172a; box-shadow: none; }
+    /* ドックに本文が隠れないよう下余白を確保 */
+    body { padding-bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
+    #toast { bottom: calc(9.5rem + env(safe-area-inset-bottom)) !important; }
+    /* ボトムシート（ヘルプ） */
+    #modal-help .help-sheet { max-height: 88vh; }
+    .help-sheet-body { max-height: 58vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .help-sheet-body details { border-radius: .85rem; background: #f8fafc; box-shadow: inset 0 0 0 1px #e2e8f0; }
+    .help-sheet-body details > summary { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; font-weight: 800; }
+    .help-sheet-body details > div { padding: 0 .8rem .7rem; font-size: .8125rem; line-height: 1.6; color: #334155; }
     @media print { .no-print { display: none !important; } }
   </style>
 </head>
@@ -189,65 +274,37 @@
 
 <div class="mx-auto max-w-4xl px-3 pb-28 sm:px-5 lg:px-6">
 
-  <!-- ヘッダー -->
-  <header class="pt-4 pb-3">
-    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-100 via-white to-amber-100 p-4 shadow-sm ring-1 ring-sky-100 sm:p-5">
-      <div class="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-sky-200/50 blur-2xl" aria-hidden="true"></div>
-      <div class="pointer-events-none absolute -bottom-14 -left-10 h-32 w-32 rounded-full bg-amber-200/50 blur-2xl" aria-hidden="true"></div>
-
-      <div class="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex min-w-0 items-center gap-3 sm:gap-4">
-          <img src="icons/icon-192x192.png" alt="D-log ロゴ" width="80" height="80"
-               class="h-16 w-16 shrink-0 rounded-[1.35rem] bg-white object-cover shadow-lg ring-4 ring-white/80 sm:h-20 sm:w-20">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <h1 class="text-4xl font-black tracking-tight text-slate-900 sm:text-5xl">D-log</h1>
-              <span class="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-sky-700 ring-1 ring-sky-200">ディーログ</span>
-            </div>
-            <p class="mt-1 text-sm font-medium leading-snug text-slate-600 sm:text-base">かんたん・安全なドローン飛行日誌 ＆ リスクアセスメント</p>
-          </div>
+  <!-- ヘッダー（片手で届く高さに圧縮し、設定・ヘルプだけを常設） -->
+  <header class="pt-3 pb-1 no-print">
+    <div class="flex items-center gap-2">
+      <img src="icons/icon-192x192.png" alt="D-log ロゴ" width="40" height="40"
+           class="h-10 w-10 shrink-0 rounded-xl bg-white object-cover shadow-sm ring-1 ring-white">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-baseline gap-x-1.5">
+          <h1 class="text-xl font-black leading-tight tracking-tight text-slate-900">D-log</h1>
+          <span class="text-[11px] font-bold text-slate-500">飛行日誌</span>
         </div>
+        <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-semibold text-slate-500">
+          <span id="entry-today" class="truncate">—</span>
+          <span class="text-slate-400">|</span>
+          <span class="num">今月 <span id="entry-month-flights">0</span>件 / <span id="entry-month-hours">0</span>h</span>
+        </p>
       </div>
+      <button type="button" id="btn-open-help" class="help-btn" aria-label="使い方と注意事項を開く">
+        <i class="fas fa-circle-question" aria-hidden="true"></i>
+      </button>
+      <button type="button" id="btn-open-settings" class="help-btn" aria-label="設定を開く">
+        <i class="fas fa-gear" aria-hidden="true"></i>
+      </button>
     </div>
   </header>
 
-  <!-- タブ -->
-  <nav class="sticky top-0 z-20 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-slate-100/90 backdrop-blur no-print">
-    <div class="grid grid-cols-5 gap-1 rounded-2xl bg-slate-200/70 p-1">
-      <button type="button" class="tab-btn tab-active min-h-[48px] rounded-xl px-0.5 py-3 text-sm font-semibold leading-tight text-balance transition sm:px-1.5 sm:text-base"
-              data-tab="entry"><i class="fas fa-pen-to-square mr-1.5 hidden lg:inline" aria-hidden="true"></i><span class="sm:hidden">記録</span><span class="hidden sm:inline">飛行を記録</span></button>
-      <button type="button" class="tab-btn min-h-[48px] rounded-xl px-0.5 py-3 text-sm font-semibold leading-tight text-balance text-slate-500 transition sm:px-1.5 sm:text-base"
-              data-tab="log"><i class="fas fa-list mr-1.5 hidden lg:inline" aria-hidden="true"></i>日誌<span id="tab-log-count" class="ml-1 hidden text-xs text-slate-400 sm:inline"></span></button>
-      <button type="button" class="tab-btn min-h-[48px] rounded-xl px-0.5 py-3 text-sm font-semibold leading-tight text-balance text-slate-500 transition sm:px-1.5 sm:text-base"
-              data-tab="fleet"><i class="fas fa-helicopter mr-1.5 hidden lg:inline" aria-hidden="true"></i><span class="sm:hidden">機体</span><span class="hidden sm:inline">機体管理</span></button>
-      <button type="button" class="tab-btn min-h-[48px] rounded-xl px-0.5 py-3 text-sm font-semibold leading-tight text-balance text-slate-500 transition sm:px-1.5 sm:text-base"
-              data-tab="help"><i class="fas fa-circle-question mr-1.5 hidden lg:inline" aria-hidden="true"></i>ヘルプ</button>
-      <button type="button" class="tab-btn min-h-[48px] rounded-xl px-0.5 py-3 text-sm font-semibold leading-tight text-balance text-slate-500 transition sm:px-1.5 sm:text-base"
-              data-tab="settings"><i class="fas fa-gear mr-1.5 hidden lg:inline" aria-hidden="true"></i>設定</button>
-    </div>
-  </nav>
-
-  <main class="mt-3 space-y-3">
+  <main class="mt-1 space-y-3">
 
     <!-- ===================== タブ1: 飛行を記録 ===================== -->
     <section id="panel-entry" class="space-y-3">
 
       <div id="entry-alerts" class="hidden rounded-2xl bg-rose-50 p-3 text-base ring-1 ring-rose-200"></div>
-
-      <div class="rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 p-4 text-white shadow-sm">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs uppercase tracking-wider text-slate-400">Today</p>
-            <p id="entry-today" class="text-sm font-semibold">—</p>
-          </div>
-          <div class="text-right">
-            <p class="text-xs text-slate-400">今月の飛行</p>
-            <p class="num text-lg font-bold">
-              <span id="entry-month-flights">0</span><span class="text-xs font-normal text-slate-400"> 件 / </span><span id="entry-month-hours">0</span><span class="text-xs font-normal text-slate-400"> h</span>
-            </p>
-          </div>
-        </div>
-      </div>
 
       <form id="entry-form" novalidate>
 
@@ -275,80 +332,56 @@
           </div>
         </div>
 
-        <!-- ===== 判断サマリー: フェーズを閉じても残る意思決定エリア ===== -->
-        <div id="decision-summary" class="mb-3 rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200 sm:p-4"
+        <!-- ===== 判断チップ: 折りたたみ時も残る意思決定サマリー ===== -->
+        <div id="decision-summary" class="mb-2 rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200"
              aria-labelledby="decision-summary-title">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Flight decision</p>
-              <h2 id="decision-summary-title" class="text-lg font-black leading-tight text-slate-900">フライト判断</h2>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h2 id="decision-summary-title" class="text-base font-black leading-tight text-slate-900">フライト判断</h2>
+                <span id="summary-state" class="summary-state bg-slate-100 text-slate-600" role="status" aria-live="polite">未判定</span>
+              </div>
+              <p id="summary-category-meta" class="mt-0.5 truncate text-xs font-semibold leading-snug text-slate-500">空域・地上リスクの確認待ち</p>
             </div>
-            <span id="summary-state" class="summary-state bg-slate-100 text-slate-600" role="status" aria-live="polite">未判定</span>
+            <button type="button" class="help-btn" data-help="judge" aria-label="判断の見方と注意事項を開く">?</button>
           </div>
 
-          <div class="mt-2 flex flex-wrap items-center gap-1.5">
-            <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-200">
-              <i class="fas fa-route mr-1" aria-hidden="true"></i>フェーズ1で判断
-            </span>
-            <span id="summary-category" class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">カテゴリー未判定</span>
-            <span id="summary-category-meta" class="min-w-0 text-xs font-semibold leading-snug text-slate-500">空域・地上リスクの確認待ち</span>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span id="summary-category" class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">カテゴリー未判定</span>
+            <span id="summary-airspace" class="max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">空域: 未判定</span>
           </div>
 
-          <div class="mt-2.5 flex items-start gap-2">
-            <i class="fas fa-plane-circle-check mt-0.5 flex-none text-slate-400" aria-hidden="true"></i>
-            <p id="summary-airspace" class="min-w-0 text-sm font-semibold leading-relaxed text-slate-700">空域: 未判定</p>
-          </div>
+          <ul id="summary-warnings" class="mt-1.5"></ul>
+          <p id="summary-ai" class="mt-1.5 hidden rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold leading-relaxed text-indigo-900"></p>
 
-          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <button type="button" id="btn-run-all" data-busy-label="ワンタップ判断を実行中…"
-                    class="action-btn action-btn--flow js-run-all w-full">
-              <i class="fas fa-bolt" aria-hidden="true"></i>ワンタップフライト判断
-            </button>
-            <button type="button" id="btn-summary-details"
-                    class="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
-              <i class="fas fa-list-check" aria-hidden="true"></i>フェーズ1の詳細を見る
-            </button>
-          </div>
-          <p class="mt-1 text-[11px] leading-snug text-slate-500">
-            GPS → 現場環境 → 周辺インフラ → AI診断を順に実行。30m未満は自動判定しません。
-          </p>
-          <details class="mt-1 rounded-lg bg-slate-50 px-2.5 ring-1 ring-slate-200">
-            <summary class="flex items-center py-2 text-[11px] font-bold text-slate-500">判定の注意事項</summary>
-            <p class="pb-2 text-[11px] leading-snug text-slate-500">
-              自動判定は補助です。30m距離・電線・建物・歩行者は現地とストリートビューで確認してください。
-            </p>
-          </details>
-
-          <div id="flow-status" class="mt-2 hidden rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200" role="status" aria-live="polite">
+          <div id="flow-status" class="mt-1.5 hidden rounded-xl bg-slate-50 px-2.5 py-1.5" role="status" aria-live="polite">
             <div class="flex items-center justify-between gap-2">
               <span id="flow-progress-text" class="min-w-0 text-xs font-bold text-slate-700">確認しています…</span>
               <span id="flow-progress-percent" class="num text-xs font-bold text-slate-500">0%</span>
             </div>
-            <div class="flow-track mt-1.5"><div id="flow-progress-bar" class="flow-fill"></div></div>
+            <div class="flow-track mt-1"><div id="flow-progress-bar" class="flow-fill"></div></div>
           </div>
-          <p id="flow-error" class="mt-2 hidden rounded-lg bg-rose-50 px-2.5 py-2 text-sm font-semibold leading-relaxed text-rose-800 ring-1 ring-rose-200" role="alert"></p>
+          <p id="flow-error" class="mt-1.5 hidden rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold leading-relaxed text-rose-800" role="alert"></p>
 
-          <ul id="summary-warnings" class="mt-2 space-y-1"></ul>
-          <p id="summary-ai" class="mt-2 hidden rounded-lg bg-indigo-50 px-2.5 py-2 text-sm font-semibold leading-relaxed text-indigo-900 ring-1 ring-indigo-200"></p>
-
-          <p class="mt-2 text-[11px] leading-snug text-slate-400">
-            自動判定は補助です。30m距離・電線・建物・歩行者は現地とストリートビューで確認してください。
-          </p>
+          <button type="button" id="btn-summary-details"
+                  class="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
+            <i class="fas fa-list-check" aria-hidden="true"></i>フェーズ1の判断材料を開く
+          </button>
         </div>
 
-        <!-- ===== フェーズ移動（3ステップ・ウィザード） ===== -->
-        <nav id="phase-wizard" class="phase-wizard mt-3 no-print" aria-label="入力フェーズ">
+        <!-- ===== フェーズ移動（固定ステッパー・1フェーズだけ表示） ===== -->
+        <nav id="phase-wizard" class="phase-wizard no-print" aria-label="入力フェーズ">
           <button type="button" class="phase-step is-active" data-phase-target="1" aria-current="step">
-            <span class="phase-step__num">フェーズ1</span>
-            <span class="phase-step__title">計画・リスク判断</span>
+            <span class="phase-step__num">STEP 1</span>
+            <span class="phase-step__title">判断</span>
           </button>
           <button type="button" class="phase-step" data-phase-target="2">
-            <span class="phase-step__num">フェーズ2</span>
-            <span class="phase-step__title">飛行前点検</span>
+            <span class="phase-step__num">STEP 2</span>
+            <span class="phase-step__title">点検</span>
           </button>
           <button type="button" class="phase-step" data-phase-target="3">
-            <span class="phase-step__num">フェーズ3</span>
-            <span class="phase-step__title">実績・飛行後点検</span>
+            <span class="phase-step__num">STEP 3</span>
+            <span class="phase-step__title">実績</span>
           </button>
         </nav>
 
@@ -362,13 +395,10 @@
 
         <!-- ステップ1: 計画と場所 -->
         <section class="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step1-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">ステップ1</span>
-              <h2 id="step1-title" class="text-lg font-bold text-slate-900">計画と場所</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式1</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">飛行日・操縦者・機体と離着陸場所を決めます。</p>
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">1</span>
+            <h2 id="step1-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">計画と場所</h2>
+            <button type="button" class="help-btn" data-help="fields" aria-label="計画と場所の入力ポイントを開く">?</button>
           </header>
 
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:gap-x-6">
@@ -411,9 +441,6 @@
                       class="mt-1.5 inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 active:bg-brand-100">
                 <i class="fas fa-street-view" aria-hidden="true"></i>ストリートビューで離陸地点を確認
               </button>
-              <p class="mt-1 text-[11px] leading-snug text-slate-500">
-                電線・電柱・建物・30m距離の確認に使えます（撮影時期が古い場合があります）
-              </p>
               <!-- 手動入力は「必要なときだけ」展開する（既定は折りたたみ） -->
               <details id="takeoff-manual" class="rounded-xl border border-dashed border-slate-300 bg-slate-50">
                 <summary class="flex items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-slate-600">
@@ -479,14 +506,11 @@
         </section>
 
         <!-- ステップ2: 現場環境の確認 -->
-        <section class="mt-8 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step2-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-sky-600 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">ステップ2</span>
-              <h2 id="step2-title" class="text-lg font-bold text-slate-900">現場環境・リスク</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Open-Meteo 等</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">場所が決まったら、天候・DID・周辺リスクをまとめて確認します。</p>
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="step2-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">2</span>
+            <h2 id="step2-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">現場環境・リスク</h2>
+            <button type="button" class="help-btn" data-help="environment" aria-label="現場環境の確認ポイントを開く">?</button>
           </header>
 
           <!-- 現場環境（天候・風速 / 海抜標高 / DID） -->
@@ -494,9 +518,6 @@
             <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-sky-900">
               <i class="fas fa-cloud-sun" aria-hidden="true"></i>現場環境チェック
               <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200">Open-Meteo / 国土地理院</span>
-            </p>
-            <p class="mt-0.5 text-xs leading-relaxed text-sky-900/70">
-              離着陸座標から天候・風速・海抜・DID・日の出/日の入りを取得します。
             </p>
 
             <button type="button" id="btn-env" data-busy-label="空域・気象を判定中…"
@@ -566,7 +587,7 @@
                 </div>
               </div>
             </div>
-            <div id="env-map" class="relative mt-2 overflow-hidden rounded-lg bg-slate-200" style="height: 220px"
+            <div id="env-map" class="relative mt-2 overflow-hidden rounded-lg bg-slate-200" style="height: 160px"
                  role="img" aria-label="離陸地点周辺の地図">
               <div id="env-map-tiles" class="absolute inset-0"></div>
               <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -580,9 +601,6 @@
               <span id="env-map-note" class="pointer-events-none absolute bottom-1 left-1 hidden max-w-[78%] rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold leading-snug text-amber-800"></span>
               <span class="pointer-events-none absolute bottom-1 right-1 rounded bg-white/85 px-1.5 py-0.5 text-xs text-slate-500">地理院タイル</span>
             </div>
-            <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-              この地図を画像としてAIに送り、地形・道路・建物・鉄塔/送電線などの見え方を診断に反映します。＋/−で拡大縮小できます（地域により地図データの上限があります）。
-            </p>
           </div>
 
           <div class="mt-4 border-t border-slate-100 pt-4">
@@ -593,12 +611,10 @@
                   <p class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-brand-800">
                     <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
                     AI 安全フライト診断
-                    <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200">Gemini</span>
-                  </p>
-                  <p class="mt-0.5 text-xs leading-relaxed text-brand-900/70">
-                    気象・周辺インフラ・機体情報と、地図／現場写真を Gemini で診断します。
+                    <span class="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200">Gemini</span>
                   </p>
                 </div>
+                <button type="button" class="help-btn" data-help="ai" aria-label="AI診断の使い方と限界を開く">?</button>
               </div>
 
               <div class="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -617,9 +633,6 @@
                         class="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-sm font-bold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
                   <i class="fas fa-street-view" aria-hidden="true"></i>ストリートビューで周辺を確認
                 </button>
-                <p class="mt-1 text-[11px] leading-snug text-slate-500">
-                  電線・架空線・電柱／建物の密集・30m距離／歩行者・車両／離着陸・緊急着陸スペースを確認（撮影時期に注意）
-                </p>
               </div>
               <button type="button" id="btn-ai-conditions" data-busy-label="診断中…"
                       class="mt-2 inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-brand-700 underline underline-offset-2 disabled:opacity-60">
@@ -650,14 +663,11 @@
         </section>
 
         <!-- リスク判定（ステップ2内のサブブロック） -->
-        <section class="mt-8 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step3-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">リスク判定</span>
-              <h2 id="step3-title" class="text-lg font-bold text-slate-900">飛行区分とリスク判定</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式1</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">空域と地上リスクを確認し、飛行区分を整理します。</p>
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="step3-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">3</span>
+            <h2 id="step3-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">飛行区分とリスク判定</h2>
+            <button type="button" class="help-btn" data-help="distance" aria-label="30mと飛行区分の注意事項を開く">?</button>
           </header>
 
           <div>
@@ -668,9 +678,6 @@
                   <i class="fas fa-location-crosshairs" aria-hidden="true"></i>
                   現場環境チェック（GPS）
                   <span class="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">OSM / 地理院 DID・空港データ</span>
-                </p>
-                <p class="mt-0.5 text-xs leading-relaxed text-amber-900/70">
-                  半径300mの電力設備、DID・空港周辺を確認します。
                 </p>
               </div>
 
@@ -734,8 +741,9 @@
                 </div>
               </details>
             </div>
-            <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
-              判定結果は下の「特定飛行区分」へ自動反映されます。送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。建物はOSM登録分のみ自動検出し、その他の地上・周辺リスク（30m距離など）は現地・ストリートビューで確認してください。
+            <p class="mt-1.5 text-[11px] leading-snug text-slate-500">
+              判定結果は下の「特定飛行区分」へ自動反映されます。
+              <button type="button" class="text-help-btn" data-help="distance">30m・区分の注意</button>
             </p>
           </div>
 
@@ -761,8 +769,8 @@
             </div>
 
             <div id="category-card" class="mt-3 rounded-xl border border-teal-200 bg-teal-50 p-3"></div>
-            <p class="mt-1 text-xs leading-relaxed text-slate-400">
-              判定は入力内容に基づく目安です。最終的な適用カテゴリーは申請内容・DIPS で確認してください。
+            <p class="mt-1 text-[11px] leading-snug text-slate-400">
+              目安です。最終的な適用カテゴリーは申請内容・DIPS で確認してください。
             </p>
           </div>
 
@@ -777,16 +785,9 @@
         </section>
 
         <!-- フェーズ1の締め: 次のフェーズへ進む / 判断を再実行 -->
-        <div class="mt-4 rounded-2xl border border-brand-200 bg-brand-50/70 p-3 no-print">
-          <p class="text-sm font-bold text-slate-900">
-            <i class="fas fa-arrow-right text-brand-700" aria-hidden="true"></i>
-            フェーズ1の確認が終わったら
-          </p>
-          <p class="mt-0.5 text-xs leading-relaxed text-slate-600">
-            必須項目を確認してフェーズ2へ進みます。フェーズ1は要約して閉じます。
-          </p>
+        <div class="mt-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-3 no-print">
           <button type="button" id="btn-phase1-next"
-                  class="action-btn action-btn--gps mt-2 w-full">
+                  class="action-btn action-btn--gps w-full">
             フェーズ2：飛行前点検へ
             <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i>
           </button>
@@ -807,14 +808,11 @@
           </summary>
 
         <!-- ステップ3: 飛行前の日常点検 -->
-        <section class="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step4-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-teal-600 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">ステップ3</span>
-              <h2 id="step4-title" class="text-lg font-bold text-slate-900">飛行前の日常点検</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式2・13項目</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">離陸前に機体・送信機・周辺状況を13項目で点検します。</p>
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="step4-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">4</span>
+            <h2 id="step4-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">飛行前の日常点検</h2>
+            <button type="button" class="help-btn" data-help="inspection" aria-label="日常点検の入力ポイントを開く">?</button>
           </header>
 
           <!-- 点検種別はフェーズで固定（フェーズ2＝飛行前 / フェーズ3＝飛行後）。 -->
@@ -856,29 +854,14 @@
             <span class="text-xs font-semibold text-slate-600">点検結果</span>
             <span id="inspection-result" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-600">未入力</span>
           </div>
-          <p class="mt-1 text-xs text-slate-400">NG が1件でもある場合は「異常あり」になります。</p>
         </section>
 
         <!-- フェーズ2直下: 飛行前点検の途中保存（フライト待機） -->
-        <div class="mt-3 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-teal-200 no-print">
-          <p class="text-sm font-bold text-slate-900">
-            <i class="fas fa-hourglass-half text-teal-700" aria-hidden="true"></i>
-            飛行前点検を保存してフェーズ3へ
+        <div class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-teal-200 no-print">
+          <p class="flex items-start gap-1.5 text-xs font-semibold leading-relaxed text-slate-600">
+            <i class="fas fa-hourglass-half mt-0.5 text-teal-700" aria-hidden="true"></i>
+            <span>保存すると「飛行待機」になります。着陸後はフェーズ3から再開してください。</span>
           </p>
-          <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
-            着陸後すぐフェーズ3へ進めます。フェーズ1・2は要約して閉じます。
-          </p>
-          <details class="mt-1 rounded-lg bg-slate-50 px-2.5 ring-1 ring-slate-200">
-            <summary class="flex items-center py-2 text-[11px] font-bold text-slate-500">保存される内容</summary>
-            <p class="pb-2 text-[11px] leading-relaxed text-slate-500">
-              <span class="font-mono">status: pre_flight_ready</span> として、フェーズ1の計画と飛行前13項目を保存します。
-            </p>
-          </details>
-          <button type="button" id="btn-save-preflight" data-busy-label="保存中…"
-                  class="action-btn action-btn--save mt-2 w-full">
-            <i class="fas fa-hourglass-half" aria-hidden="true"></i>
-            飛行前点検を保存してフェーズ3へ
-          </button>
           <p id="preflight-status" class="action-meta" role="status" aria-live="polite"></p>
         </div>
         </details>
@@ -892,14 +875,11 @@
           </summary>
 
         <!-- ステップ4: フライト実績（実行） -->
-        <section class="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step5-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">ステップ4</span>
-              <h2 id="step5-title" class="text-lg font-bold text-slate-900">フライト実績（実行）</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式1</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">離着陸時刻と飛行時間を記録し、必要に応じてDJIログから自動転記します。</p>
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="step5-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">5</span>
+            <h2 id="step5-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">フライト実績（実行）</h2>
+            <button type="button" class="help-btn" data-help="actual" aria-label="実績入力のポイントを開く">?</button>
           </header>
 
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:gap-x-6">
@@ -984,14 +964,11 @@
         </section>
 
         <!-- フェーズ3: 飛行後の日常点検 -->
-        <section class="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-teal-200" aria-labelledby="post-inspection-title">
-          <header class="mb-4 border-b border-slate-200 pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">ステップ5</span>
-              <h2 id="post-inspection-title" class="text-lg font-bold text-slate-900">飛行後の日常点検</h2>
-              <span class="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">様式2・13項目</span>
-            </div>
-            <p class="mt-1 text-sm leading-relaxed text-slate-500">着陸後に機体の異常・損傷・消耗を13項目で点検します。</p>
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-teal-200" aria-labelledby="post-inspection-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-teal-700 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">6</span>
+            <h2 id="post-inspection-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">飛行後の日常点検</h2>
+            <button type="button" class="help-btn" data-help="inspection" aria-label="日常点検の入力ポイントを開く">?</button>
           </header>
 
           <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:gap-x-6">
@@ -1031,33 +1008,21 @@
             <span class="text-xs font-semibold text-slate-600">点検結果</span>
             <span id="inspection-post-result" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-600">未入力</span>
           </div>
-          <p class="mt-1 text-xs text-slate-400">NG が1件でもある場合は「異常あり」になります。</p>
         </section>
         </details>
 
-        <!-- 保存 -->
-        <div class="mt-8 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-slate-200 no-print">
-          <div class="mb-2 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-            <span class="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold tracking-wide text-white">SAVE</span>
-            <p class="text-sm font-bold text-slate-900">保存</p>
-            <p class="ml-auto text-xs text-slate-400">フェーズ1〜3を確認して保存</p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-            <div class="min-w-0">
-              <p id="save-status" class="text-sm text-slate-500">未保存</p>
-              <p id="last-saved" class="truncate text-xs font-semibold text-slate-700"></p>
+        <!-- 保存（実行ボタンは固定ドックの #save-btn） -->
+        <div class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 no-print">
+          <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <p id="save-status" class="text-xs font-semibold text-slate-600">未保存</p>
+              <p id="last-saved" class="truncate text-xs text-slate-500"></p>
             </div>
-            <div class="flex flex-wrap items-stretch gap-2">
-              <button id="clear-btn" type="button" title="入力中の内容をすべてクリアします"
-                      class="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white min-h-[48px] px-3 py-3 text-base font-semibold text-slate-600 transition hover:bg-slate-100 active:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-300">
-                <i class="fas fa-trash-alt" aria-hidden="true"></i>入力をクリア
-              </button>
-              <button id="save-btn" type="submit" data-busy-label="保存中…"
-                      class="action-btn action-btn--save flex-1 sm:flex-none sm:px-5">
-                <i class="fas fa-save" aria-hidden="true"></i>
-                保存する（完了）
-              </button>
-            </div>
+            <button id="clear-btn" type="button" title="入力中の内容をすべてクリアします"
+                    class="chip-btn shrink-0 whitespace-nowrap">
+              <i class="fas fa-trash-alt" aria-hidden="true"></i>クリア
+            </button>
+            <button type="button" class="help-btn" data-help="save" aria-label="保存と再開の説明を開く">?</button>
           </div>
         </div>
       </form>
@@ -1634,10 +1599,42 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.2.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.3.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
+<!-- ===================== 固定ドック: フェーズ連動CTA + 3項目ナビ ===================== -->
+<div id="bottom-dock" class="no-print">
+  <div id="phase-action-bar" class="phase-action-bar">
+    <button type="button" id="btn-run-all" data-busy-label="ワンタップ判断を実行中…"
+            class="action-btn action-btn--flow dock-cta">
+      <i class="fas fa-bolt" aria-hidden="true"></i>ワンタップフライト判断
+    </button>
+    <button type="button" id="btn-save-preflight" data-busy-label="保存中…" hidden
+            class="action-btn action-btn--save dock-cta">
+      <i class="fas fa-hourglass-half" aria-hidden="true"></i>飛行前点検を保存してフェーズ3へ
+    </button>
+    <button id="save-btn" type="submit" form="entry-form" data-busy-label="保存中…" hidden
+            class="action-btn action-btn--save dock-cta">
+      <i class="fas fa-save" aria-hidden="true"></i>保存する（完了）
+    </button>
+    <p id="phase-cta-hint">STEP 1 / 3 ・ 判断材料を集める</p>
+  </div>
+  <nav id="bottom-nav" class="bottom-nav" aria-label="メインナビゲーション">
+    <button type="button" class="tab-btn tab-active" data-tab="entry" aria-current="page">
+      <i class="fas fa-plane-departure" aria-hidden="true"></i><span>フライト</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="log">
+      <i class="fas fa-book" aria-hidden="true"></i><span>履歴・帳票</span>
+      <span id="tab-log-count" class="num text-[10px] font-bold text-slate-400"></span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="fleet">
+      <i class="fas fa-helicopter" aria-hidden="true"></i><span>管理</span>
+    </button>
+  </nav>
+</div>
+
+
 
 <!-- ===================== モーダル: 機体 ===================== -->
 <div id="modal-drone" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
@@ -1802,6 +1799,86 @@
         <button type="submit" id="periodic-save" class="w-full min-h-[48px] rounded-xl bg-brand-600 py-3 text-base font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:flex-1"><i class="fas fa-save mr-1.5" aria-hidden="true"></i>保存</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- ===================== ボトムシート: 使い方・注意事項 ===================== -->
+<div id="modal-help" class="fixed inset-0 z-[70] hidden items-end justify-center bg-slate-900/50" role="dialog" aria-modal="true" aria-labelledby="help-sheet-title">
+  <div class="help-sheet w-full max-w-4xl overflow-hidden rounded-t-3xl bg-white shadow-2xl">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
+      <div class="min-w-0">
+        <div class="mx-auto mb-1 h-1 w-9 rounded-full bg-slate-300"></div>
+        <h2 id="help-sheet-title" class="text-base font-black text-slate-900">使い方と注意事項</h2>
+      </div>
+      <button type="button" data-close="modal-help" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+    </div>
+    <div class="help-sheet-body space-y-1.5 px-3 py-2">
+      <details data-help-section="judge" open>
+        <summary><i class="fas fa-circle-check text-brand-600" aria-hidden="true"></i>判断の見方（30m未満は自動判定しません）</summary>
+        <div>
+          状態バッジは「未判定 / 一部未確認 / 判断材料あり / 要確認」の4段階で、<b>安全の保証ではありません</b>。
+          ワンタップ判断は GPS → 現場環境 → 周辺インフラ → AI診断 の順に実行します。30m未満の該当は自動でONにしないため、現地確認のうえ手動でチェックしてください。
+        </div>
+      </details>
+      <details data-help-section="fields">
+        <summary><i class="fas fa-pen-to-square text-brand-600" aria-hidden="true"></i>計画と場所の入力</summary>
+        <div>
+          飛行年月日・操縦者・機体・離陸場所は必須です。離陸場所は「現在地から住所を取得 (GPS)」が最短です。
+          手入力や緯度・経度の直接入力は、GPS が使えないときだけ開いてください。
+        </div>
+      </details>
+      <details data-help-section="environment">
+        <summary><i class="fas fa-cloud-sun text-sky-600" aria-hidden="true"></i>現場環境（天候・海抜・DID）</summary>
+        <div>
+          離着陸座標から Open-Meteo と国土地理院データで天候・風速・海抜・DID・日の出/日の入りを取得します。
+          取得時刻と取得元は「取得元・取得時刻」に表示されます。通信できない場合は手入力で補ってください。
+        </div>
+      </details>
+      <details data-help-section="distance">
+        <summary><i class="fas fa-triangle-exclamation text-amber-600" aria-hidden="true"></i>30m・飛行区分の注意</summary>
+        <div>
+          自動判定は空域（DID・空港等）、OSM上の電力設備、半径30m以内の建物のみです。
+          人・第三者の物件から<b>30m以上</b>離れているか、配電線・電柱・歩行者・離着陸スペースは現地とストリートビューで確認してください。
+          送電線・鉄塔は安全上の確認事項で、法令上の特定飛行には該当しません。カテゴリーは目安で、最終的な適用は申請内容・DIPS で確認してください。
+        </div>
+      </details>
+      <details data-help-section="ai">
+        <summary><i class="fas fa-wand-magic-sparkles text-indigo-600" aria-hidden="true"></i>AI診断の限界</summary>
+        <div>
+          AI診断は事前確認の補助です。地図・ストリートビューは撮影時期が古く、現況と異なることがあります。
+          最終的な安全確認・現地目視は操縦者が行ってください。
+        </div>
+      </details>
+      <details data-help-section="inspection">
+        <summary><i class="fas fa-clipboard-check text-teal-600" aria-hidden="true"></i>日常点検（13項目）</summary>
+        <div>
+          飛行前（STEP 2）と飛行後（STEP 3）で同じ13項目を点検します。NG が1件でもある場合は「異常あり」になり、備考の記入が必要です。
+          迷ったときは各項目の説明（機体全般・プロペラなど）を確認してください。
+        </div>
+      </details>
+      <details data-help-section="actual">
+        <summary><i class="fas fa-plane-arrival text-indigo-600" aria-hidden="true"></i>実績（離着陸時刻）</summary>
+        <div>
+          離陸・着陸は「今（打刻）」で現在時刻（JST）が入り、飛行時間は自動計算されます。
+          DJI の飛行ログ（.txt）を取り込むと、時刻と座標を自動転記できます。
+        </div>
+      </details>
+      <details data-help-section="save">
+        <summary><i class="fas fa-floppy-disk text-slate-600" aria-hidden="true"></i>保存・再開</summary>
+        <div>
+          STEP 2 で「飛行前点検を保存」すると<b>飛行待機（pre_flight_ready）</b>として保存され、着陸後に再開できます。
+          STEP 3 の「保存する（完了）」で日誌と前後2件の点検を保存します。入力中の内容は端末内に下書き保存されます。
+        </div>
+      </details>
+    </div>
+    <div class="border-t border-slate-200 px-3 py-2">
+      <button type="button" id="btn-help-more"
+              class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
+        詳しいヘルプを開く
+      </button>
+    </div>
   </div>
 </div>
 
@@ -4567,6 +4644,39 @@ function phase2Complete_() {
   return Object.keys(validateInspection('pre')).length === 0;
 }
 
+/** フェーズCTA（固定ドック）の定義 */
+var PHASE_CTA = {
+  1: { selector: '#btn-run-all', hint: 'STEP 1 / 3 ・ 判断材料を集める' },
+  2: { selector: '#btn-save-preflight', hint: 'STEP 2 / 3 ・ 点検を保存して飛行待機にする' },
+  3: { selector: '#save-btn', hint: 'STEP 3 / 3 ・ 実績を確認して保存する' }
+};
+
+/** 固定ドックのCTAを現在フェーズに合わせて切り替える */
+function renderPhaseCta_() {
+  var n = Number(state.entry.activePhase) || 1;
+  Object.keys(PHASE_CTA).forEach(function (key) {
+    var btn = $(PHASE_CTA[key].selector);
+    if (!btn) return;
+    var isActive = Number(key) === n;
+    btn.hidden = !isActive;
+    btn.classList.toggle('hidden', !isActive);
+  });
+  var hint = $('#phase-cta-hint');
+  if (hint) hint.textContent = (PHASE_CTA[n] || PHASE_CTA[1]).hint;
+}
+
+/** 指定フェーズだけを開き、他は閉じる（1画面1フェーズ） */
+function setPhaseVisibility_(phase) {
+  var n = Number(phase) || 1;
+  ['phase1', 'phase2', 'phase3'].forEach(function (id, index) {
+    var el = document.getElementById(id);
+    if (el && index + 1 !== n && el.open) el.open = false;
+  });
+  state.entry.activePhase = n;
+  updatePhaseWizard_();
+  renderPhaseCta_();
+}
+
 /** ウィザードの現在地・完了状態を描画する */
 function updatePhaseWizard_() {
   var nav = $('#phase-wizard');
@@ -4583,6 +4693,7 @@ function updatePhaseWizard_() {
       : (n === 2 ? phase2Complete_() : false);
     btn.classList.toggle('is-complete', complete);
   });
+  renderPhaseCta_();
 }
 
 /** フェーズ1の `<summary>` に出す現在の要約 */
@@ -4639,10 +4750,30 @@ function collapsePhase2ForPhase3_() {
 
 /** 指定フェーズを開き、ウィザードとスクロール位置を同期する */
 function goToPhase_(phase, options) {
-  var target = $('#phase' + phase);
-  if (!target) return;
-
   var n = Number(phase) || 1;
+  var target = $('#phase' + n);
+  if (!target) return false;
+  var opts = options || {};
+
+  // 前進時だけ検証する（戻る・force は素通し）
+  if (!opts.force) {
+    if (n === 2) {
+      var err1 = validatePhase1();
+      if (Object.keys(err1).length) {
+        var form = $('#entry-form');
+        clearErrors(form);
+        showErrors(err1, form);
+        toast('フェーズ1の必須項目を確認してください（' + Object.keys(err1).length + '件）', 'warn');
+        setPhaseVisibility_(1);
+        return false;
+      }
+    } else if (n === 3 && !phase2Complete_()) {
+      toast('飛行前点検（13項目）を完了してからフェーズ3へ進んでください。', 'warn');
+      setPhaseVisibility_(2);
+      return false;
+    }
+  }
+
   if (n === 2) collapsePhase1ForPhase2_(true);
   if (n === 3) {
     collapsePhase1ForPhase2_(true);
@@ -4650,15 +4781,15 @@ function goToPhase_(phase, options) {
   }
 
   target.open = true;
-  state.entry.activePhase = n;
-  updatePhaseWizard_();
+  setPhaseVisibility_(n);
 
-  if (!options || options.scroll !== false) {
+  if (opts.scroll !== false) {
     var header = target.querySelector(':scope > summary') || target;
     if (header && header.scrollIntoView) {
       header.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+  return true;
 }
 
 /** フェーズ1の「フェーズ2へ進む」 */
@@ -5821,7 +5952,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -5841,6 +5972,21 @@ function closeModal(id) {
 
 function closeAllModals() {
   MODAL_IDS.forEach(closeModal);
+}
+
+/**
+ * ボトムシート（使い方・注意事項）を開く。
+ * 引数のセクションだけを開き、他は閉じる（無指定なら全て閉じる）。
+ *
+ * @param {string} [section] data-help-section の値
+ */
+function openHelp(section) {
+  openModal('modal-help');
+  $$('#modal-help [data-help-section]').forEach(function (el) {
+    el.open = section ? el.getAttribute('data-help-section') === section : false;
+  });
+  var body = $('#modal-help .help-sheet-body');
+  if (body) body.scrollTop = 0;
 }
 
 /**
@@ -6036,6 +6182,14 @@ function switchTab(name) {
     if (panel) panel.classList.toggle('hidden', key !== name);
   });
   if (name === 'settings') renderSettings();
+  // フェーズ連動CTAは「フライト」タブでのみ表示する
+  var ctaBar = $('#phase-action-bar');
+  if (ctaBar) ctaBar.classList.toggle('hidden', name !== 'entry');
+  $$('#bottom-nav .tab-btn').forEach(function (btn) {
+    var active = btn.getAttribute('data-tab') === name;
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
   if (location.hash !== '#' + name) {
     try { history.replaceState(null, '', '#' + name); } catch (err) { /* noop */ }
   }
@@ -6235,7 +6389,7 @@ function renderDecisionSummary() {
     var categoryClass = code === 'I' ? 'bg-teal-100 text-teal-800'
       : (code === 'IIA' || code === 'IIB' ? 'bg-amber-100 text-amber-900'
         : (code === 'III' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'));
-    categoryEl.className = 'rounded-full px-2.5 py-1 text-sm font-bold ' + categoryClass;
+    categoryEl.className = 'rounded-full px-2 py-0.5 text-xs font-bold ' + categoryClass;
   }
 
   var metaEl = $('#summary-category-meta');
@@ -6244,10 +6398,10 @@ function renderDecisionSummary() {
   var airspaceEl = $('#summary-airspace');
   if (airspaceEl) {
     airspaceEl.textContent = summary.airspace.text;
-    airspaceEl.className = 'min-w-0 text-sm font-semibold leading-relaxed ' +
-      (summary.airspace.level === 'regulated' ? 'text-amber-900'
-        : (summary.airspace.level === 'clear' ? 'text-sky-800'
-          : (summary.airspace.level === 'unknown' ? 'text-amber-800' : 'text-slate-600')));
+    airspaceEl.className = 'max-w-full truncate rounded-full px-2 py-0.5 text-xs font-bold ' +
+      (summary.airspace.level === 'regulated' ? 'bg-amber-100 text-amber-900'
+        : (summary.airspace.level === 'clear' ? 'bg-sky-100 text-sky-800'
+          : (summary.airspace.level === 'unknown' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600')));
   }
 
   var list = $('#summary-warnings');
@@ -9073,10 +9227,12 @@ function handleRunAllCheck() {
 /** 判断サマリーからフェーズ1の詳細（現場環境・周辺リスク）へ移動する */
 function handleShowSummaryDetails() {
   var phase1 = $('#phase1');
-  if (phase1) phase1.open = true;
+  setPhaseVisibility_(1);
+  if (phase1 && !phase1.open) phase1.open = true;
   state.entry.activePhase = 1;
   updatePhaseWizard_();
-  var target = $('#step2-title') || phase1;
+  var title = $('#step2-title');
+  var target = (title && title.closest ? title.closest('section') : null) || phase1;
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -9481,13 +9637,19 @@ function bindEvents() {
     if (!phaseEl) return;
     phaseEl.addEventListener('toggle', function () {
       if (!phaseEl.open) return;
-      state.entry.activePhase = Number(phaseEl.getAttribute('data-phase')) || 1;
+      var n = Number(phaseEl.getAttribute('data-phase')) || 1;
+      state.entry.activePhase = n;
       if (id === 'phase1') renderPhase1Summary_();
       if (id === 'phase2') collapsePhase1ForPhase2_(false);
       if (id === 'phase3') {
         collapsePhase1ForPhase2_(false);
         collapsePhase2ForPhase3_();
       }
+      // 1画面につき1フェーズだけを表示する（開いたフェーズ以外は畳む）
+      ['phase1', 'phase2', 'phase3'].forEach(function (otherId, index) {
+        var other = document.getElementById(otherId);
+        if (other && index + 1 !== n && other.open) other.open = false;
+      });
       updatePhaseWizard_();
     });
   });
@@ -9673,6 +9835,25 @@ function bindEvents() {
   var backupRestoreBtn = $('#btn-backup-restore');
   if (backupRestoreBtn) backupRestoreBtn.addEventListener('click', restoreBackupFromBff);
 
+  var helpOpenBtn = $('#btn-open-help');
+  if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { openHelp(''); });
+  var settingsOpenBtn = $('#btn-open-settings');
+  if (settingsOpenBtn) settingsOpenBtn.addEventListener('click', function () { switchTab('settings'); });
+  var helpMoreBtn = $('#btn-help-more');
+  if (helpMoreBtn) {
+    helpMoreBtn.addEventListener('click', function () {
+      closeModal('modal-help');
+      switchTab('help');
+    });
+  }
+  // 画面内の「?」ボタンから該当セクションだけを開く
+  document.addEventListener('click', function (ev) {
+    var trigger = ev.target && ev.target.closest ? ev.target.closest('[data-help]') : null;
+    if (!trigger) return;
+    ev.preventDefault();
+    openHelp(trigger.getAttribute('data-help'));
+  });
+
   MODAL_IDS.forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -9703,6 +9884,7 @@ function init() {
   updateInfraCoordinates();
   syncTakeoffSummary();
   switchTab(initialTab());
+  renderPhaseCta_();
   initDraftBanner();
 
   // カタログ取得前でもフォームを操作できるよう、先に選択肢を描画する
