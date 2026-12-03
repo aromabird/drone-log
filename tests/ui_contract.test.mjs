@@ -11,6 +11,7 @@
  *   6. ヘルプのボトムシートに全 `data-help` トリガーのセクションがある
  *   7. ピンチズーム可 / ステッパーはサマリーより上 / サマリーの圧縮表示
  *   8. 下余白の一元管理 / キーボード時のドック退避 / タブ別スクロール保持
+ *   9. フッターのバージョン表記（静的表記を正とし、開発版番号で上書きしない）
  *
  * 実行: node --test tests/
  */
@@ -153,4 +154,19 @@ test('タブ切替はタブごとのスクロール位置を保持する', () =>
   assert.match(JS, /tabScrollY_\[activeTab_\] = window\.scrollY/);
   // 同じタブの再タップは先頭へ、別タブへは前回の位置へ戻す
   assert.match(JS, /var top = switching \? \(tabScrollY_\[name\] \|\| 0\) : 0;/);
+});
+
+test('フッターのバージョンは HTML の静的表記を正とし、開発版番号で上書きしない', () => {
+  const staticVersion = HTML.match(/id="app-version">(\d+\.\d+\.\d+)</);
+  assert.ok(staticVersion, '#app-version の静的表記（x.y.z）がありません');
+  // モック/診断用ブートストラップの '-local' 番号をそのまま流し込むと、本番でも古い版名が出る
+  assert.match(JS, /bootVersion\.indexOf\('-local'\) < 0/);
+  assert.ok(
+    !/\$\('#app-version'\)\.textContent = d\.version/.test(JS),
+    'ブートストラップの version を無条件に反映しています'
+  );
+  // 開発用の -local 番号も静的表記と歩調を合わせる
+  const localVersion = JS.match(/version: '(\d+\.\d+\.\d+)-local'/);
+  assert.ok(localVersion, '開発用の version 定数が見つかりません');
+  assert.equal(localVersion[1], staticVersion[1], 'HTML と -local のバージョンがずれています');
 });

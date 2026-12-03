@@ -3222,7 +3222,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.2.0-local',
+    version: '1.4.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -3713,7 +3713,13 @@ function renderHeaderStats() {
   $('#fleet-stat-flights').textContent = s.totalFlights || 0;
   $('#fleet-stat-alert').textContent = s.alertDrones || 0;
   $('#fleet-stat-safety').textContent = s.safetyEventCount || 0;
-  $('#app-version').textContent = d.version || '1.0.0';
+  // バージョン表記は index.html の静的表記（#app-version）を正とする。
+  // モック/診断用ブートストラップは 'x.y.z-local' を返すため、そのまま上書きすると
+  // 本番（GitHub Pages）でも古い開発版番号が表示されてしまう。
+  var bootVersion = String(d.version || '');
+  if (bootVersion && bootVersion.indexOf('-local') < 0) {
+    $('#app-version').textContent = bootVersion;
+  }
 }
 
 /**
