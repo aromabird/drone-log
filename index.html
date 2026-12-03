@@ -3,7 +3,9 @@
 <head>
   <base target="_top">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- ピンチズームは許可する（現場で細かい数字を確認したい要望に対応）。
+       ズームしても固定ドック・ボトムナビ・ステッパーが崩れないことは E2E で担保する。 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0ea5e9">
   <meta name="description" content="かんたん・安全なドローン飛行日誌 ＆ リスクアセスメント。飛行記録・日常点検・機体管理を1画面で。">
   <meta name="application-name" content="D-log">
@@ -52,23 +54,24 @@
        min-width:0 が無いと、グリッドアイテムの最小幅が min-width:auto（＝内容幅）になり、
        iPad（WebKit）で「操縦者」「実施者」など長いテキストを持つプルダウンが列幅を超えて
        隣のカラム（飛行年月日など）へ侵食・重複する。 */
-    .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .field > label { margin-bottom: 0; }
     /* iOS/iPadOS の select は選択肢の文字幅で膨らむため、カラム幅に必ず収める */
     .field > select, .field > input, .field > textarea { min-width: 0; max-width: 100%; }
-    /* 屋外で片手でも押しやすいタップ領域（130%時 約62px）を主要コントロールに確保する。
-       主要ボタンは text-sm 指定より優先し、入力欄は text-base（130%時 20.8px）を維持。 */
+    /* 屋外で片手でも押しやすいタップ領域（130%時 約52px＝44px以上）を主要コントロールに確保する。
+       主要ボタンは text-sm 指定より優先し、入力欄は text-base（130%時 20.8px）を維持。
+       3rem（62px）→ 2.5rem（52px）に下げ、入力欄43個で縦スクロールを約450px削減する。 */
     input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not(.sr-only),
     select,
     textarea {
-      min-height: 3rem;
-      padding: 0.75rem 1rem !important;
+      min-height: 2.5rem;
+      padding: 0.6rem 0.9rem !important;
     }
     /* 小型コントロール（ヘルプ・チップ・固定ドックのCTA・地図ズーム）は 3rem 強制の対象外。 */
     button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.dock-cta):not(.map-zoom) {
       height: auto !important;
-      min-height: 3rem !important;
-      padding: 0.75rem 1rem !important;
+      min-height: 2.5rem !important;
+      padding: 0.6rem 0.9rem !important;
       font-size: 1rem !important;
       line-height: 1.5 !important;
     }
@@ -258,9 +261,27 @@
     }
     .bottom-nav .tab-btn i { font-size: 1rem; }
     .bottom-nav .tab-btn.tab-active { background: #eff6ff; color: #0f172a; box-shadow: none; }
-    /* ドックに本文が隠れないよう下余白を確保 */
+    /* ドックに本文が隠れないよう下余白を確保（実測ドック高 144px ＋ 余裕）。
+       本文側の pb-28 は廃止し、ここ1か所で管理する（二重取りで約145px無駄に伸びていた）。 */
     body { padding-bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
     #toast { bottom: calc(9.5rem + env(safe-area-inset-bottom)) !important; }
+    /* ソフトキーボード表示中はドックを退避し、入力欄が隠れないようにする */
+    body.is-keyboard #bottom-dock { display: none; }
+    body.is-keyboard { padding-bottom: env(safe-area-inset-bottom); }
+    /* フェーズ1を開いている間は判断サマリーを状態チップ中心に圧縮する
+       （同じ内容が目の前のフォームにあるため、詳細ボタンと補足行は二重表示になる） */
+    #decision-summary.is-compact { padding: .5rem .75rem; }
+    #decision-summary.is-compact #summary-category-meta,
+    #decision-summary.is-compact #btn-summary-details { display: none; }
+    /* フォーム内の余白を詰めて縦スクロールを削減する（タップ領域は各要素側で確保済み） */
+    #entry-form .gap-y-3 { row-gap: .5rem; }
+    #entry-form section > header { margin-bottom: .55rem; padding-bottom: .35rem; }
+    #entry-form details.phase > section { margin-top: .5rem; }
+    /* 特定飛行区分の10行は縦に長いため、行内の余白だけを詰める（チェックボックスは44px相当を維持） */
+    #specific-flags .space-y-2 > * + * { margin-top: .375rem; }
+    #specific-flags label { padding-top: .375rem; padding-bottom: .375rem; }
+    /* カード内の区切りブロック（mt-4 pt-4）を一段詰める */
+    #entry-form .mt-4.border-t { margin-top: .75rem; padding-top: .6rem; }
     /* ボトムシート（ヘルプ） */
     #modal-help .help-sheet { max-height: 88vh; }
     .help-sheet-body { max-height: 58vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -272,7 +293,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 antialiased">
 
-<div class="mx-auto max-w-4xl px-3 pb-28 sm:px-5 lg:px-6">
+<div class="mx-auto max-w-4xl px-3 sm:px-5 lg:px-6">
 
   <!-- ヘッダー（片手で届く高さに圧縮し、設定・ヘルプだけを常設） -->
   <header class="pt-3 pb-1 no-print">
@@ -332,6 +353,23 @@
           </div>
         </div>
 
+        <!-- ===== フェーズ移動（固定ステッパー・1フェーズだけ表示） =====
+             サマリーより上に置き、スクロール0でも「今どのフェーズか」が見えるようにする -->
+        <nav id="phase-wizard" class="phase-wizard no-print" aria-label="入力フェーズ">
+          <button type="button" class="phase-step is-active" data-phase-target="1" aria-current="step">
+            <span class="phase-step__num">STEP 1</span>
+            <span class="phase-step__title">判断</span>
+          </button>
+          <button type="button" class="phase-step" data-phase-target="2">
+            <span class="phase-step__num">STEP 2</span>
+            <span class="phase-step__title">点検</span>
+          </button>
+          <button type="button" class="phase-step" data-phase-target="3">
+            <span class="phase-step__num">STEP 3</span>
+            <span class="phase-step__title">実績</span>
+          </button>
+        </nav>
+
         <!-- ===== 判断チップ: 折りたたみ時も残る意思決定サマリー ===== -->
         <div id="decision-summary" class="mb-2 rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200"
              aria-labelledby="decision-summary-title">
@@ -369,22 +407,6 @@
           </button>
         </div>
 
-        <!-- ===== フェーズ移動（固定ステッパー・1フェーズだけ表示） ===== -->
-        <nav id="phase-wizard" class="phase-wizard no-print" aria-label="入力フェーズ">
-          <button type="button" class="phase-step is-active" data-phase-target="1" aria-current="step">
-            <span class="phase-step__num">STEP 1</span>
-            <span class="phase-step__title">判断</span>
-          </button>
-          <button type="button" class="phase-step" data-phase-target="2">
-            <span class="phase-step__num">STEP 2</span>
-            <span class="phase-step__title">点検</span>
-          </button>
-          <button type="button" class="phase-step" data-phase-target="3">
-            <span class="phase-step__num">STEP 3</span>
-            <span class="phase-step__title">実績</span>
-          </button>
-        </nav>
-
         <!-- ===== フェーズ1: 計画・リスク判断 ===== -->
         <details id="phase1" class="phase mt-3" data-phase="1" open>
           <summary class="phase-summary">
@@ -394,7 +416,7 @@
           </summary>
 
         <!-- ステップ1: 計画と場所 -->
-        <section class="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200" aria-labelledby="step1-title">
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="step1-title">
           <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
             <span class="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">1</span>
             <h2 id="step1-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">計画と場所</h2>
@@ -889,7 +911,7 @@
                 <input id="flight-takeoff-time" type="time" class="quick-time-input min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
                 <button type="button" id="btn-now-takeoff" title="現在時刻（JST）を離陸時刻に入力します"
                         class="action-btn action-btn--stamp shrink-0 px-3 text-sm">
-                  <i class="fas fa-plane-departure" aria-hidden="true"></i>今（打刻）
+                  <i class="fas fa-plane-departure" aria-hidden="true"></i>打刻
                 </button>
               </div>
               <p class="err" data-error="flight-takeoff-time"></p>
@@ -901,7 +923,7 @@
                 <input id="flight-landing-time" type="time" class="quick-time-input min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
                 <button type="button" id="btn-now-landing" title="現在時刻（JST）を着陸時刻に入力します"
                         class="action-btn action-btn--stamp shrink-0 px-3 text-sm">
-                  <i class="fas fa-plane-arrival" aria-hidden="true"></i>今（打刻）
+                  <i class="fas fa-plane-arrival" aria-hidden="true"></i>打刻
                 </button>
               </div>
               <p class="err" data-error="flight-landing-time"></p>
@@ -918,7 +940,7 @@
             </div>
           </div>
 
-          <div class="mt-4 border-t border-slate-100 pt-4">
+          <div class="mt-3 border-t border-slate-100 pt-3">
             <div class="rounded-xl bg-slate-50 p-3">
               <p class="mb-2 text-xs font-semibold text-slate-600">飛行の安全に影響のあった事項</p>
               <div class="flex gap-2">
@@ -937,7 +959,7 @@
             </div>
           </div>
 
-          <div class="mt-4 border-t border-slate-100 pt-4">
+          <div class="mt-3 border-t border-slate-100 pt-3">
             <details class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
               <summary class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 text-sm font-semibold text-slate-600">
                 <span class="inline-flex min-w-0 items-center gap-1.5">
@@ -1599,7 +1621,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.3.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.4.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -1861,7 +1883,7 @@
       <details data-help-section="actual">
         <summary><i class="fas fa-plane-arrival text-indigo-600" aria-hidden="true"></i>実績（離着陸時刻）</summary>
         <div>
-          離陸・着陸は「今（打刻）」で現在時刻（JST）が入り、飛行時間は自動計算されます。
+          離陸・着陸は「打刻」で現在時刻（JST）が入り、飛行時間は自動計算されます。
           DJI の飛行ログ（.txt）を取り込むと、時刻と座標を自動転記できます。
         </div>
       </details>
@@ -4675,6 +4697,19 @@ function setPhaseVisibility_(phase) {
   state.entry.activePhase = n;
   updatePhaseWizard_();
   renderPhaseCta_();
+  syncSummaryCompact_();
+}
+
+/**
+ * フェーズ1を開いている間だけ、判断サマリーを圧縮表示にする。
+ * 目の前に同じ情報（判断材料フォーム）があるため、詳細ボタンと補足行は二重表示になる。
+ * フェーズ2/3ではフェーズ1が閉じているので、従来どおり詳細ボタンを出す。
+ */
+function syncSummaryCompact_() {
+  var box = $('#decision-summary');
+  var phase1 = document.getElementById('phase1');
+  if (!box) return;
+  box.classList.toggle('is-compact', !!(phase1 && phase1.open));
 }
 
 /** ウィザードの現在地・完了状態を描画する */
@@ -6168,10 +6203,55 @@ function handlePeriodicSubmit(ev) {
 }
 
 /* =========================================================================
+ * ソフトキーボード対応（固定ドックの退避）
+ * ========================================================================= */
+
+/**
+ * 画面下端の隠れ量からキーボード表示を判定し、固定ドックを退避させる。
+ * ドックが入力欄を覆うと「打刻」「保存」が見えなくなるため、表示中は隠す。
+ * @param {number} [occlusion] 隠れ量(px)を明示する場合（E2E・デバッグ用）
+ * @returns {boolean} キーボード表示中と判定したか
+ */
+function syncDockForKeyboard_(occlusion) {
+  var vv = window.visualViewport;
+  var scale = vv && vv.scale ? vv.scale : 1;
+  var hidden;
+  if (typeof occlusion === 'number') {
+    hidden = occlusion;
+  } else if (!vv || scale > 1.05) {
+    // ピンチズーム中は visualViewport が縮むため、キーボード判定には使わない
+    hidden = 0;
+  } else {
+    hidden = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+  }
+  var open = hidden > 140;
+  if (document.body) document.body.classList.toggle('is-keyboard', open);
+  return open;
+}
+
+/** キーボード（visualViewport）の変化を監視する */
+function bindKeyboardDock_() {
+  var vv = window.visualViewport;
+  var handler = function () { syncDockForKeyboard_(); };
+  if (vv) {
+    vv.addEventListener('resize', handler);
+    vv.addEventListener('scroll', handler);
+  }
+  window.addEventListener('resize', handler);
+  window.addEventListener('orientationchange', handler);
+}
+
+/* =========================================================================
  * タブ切替・イベント
  * ========================================================================= */
 
+/** タブごとのスクロール位置（タブを行き来しても読んでいた位置を失わない） */
+var tabScrollY_ = {};
+var activeTab_ = '';
+
 function switchTab(name) {
+  var switching = !!activeTab_ && activeTab_ !== name;
+  if (activeTab_) tabScrollY_[activeTab_] = window.scrollY || 0;
   $$('.tab-btn').forEach(function (btn) {
     var active = btn.getAttribute('data-tab') === name;
     btn.classList.toggle('tab-active', active);
@@ -6193,7 +6273,10 @@ function switchTab(name) {
   if (location.hash !== '#' + name) {
     try { history.replaceState(null, '', '#' + name); } catch (err) { /* noop */ }
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  activeTab_ = name;
+  // 同じタブの再タップは先頭へ、別タブへは前回の位置へ戻す
+  var top = switching ? (tabScrollY_[name] || 0) : 0;
+  window.scrollTo({ top: top, behavior: 'auto' });
 }
 
 /** URL の #tab から初期タブを決める（ディープリンク対応） */
@@ -9231,6 +9314,9 @@ function handleShowSummaryDetails() {
   if (phase1 && !phase1.open) phase1.open = true;
   state.entry.activePhase = 1;
   updatePhaseWizard_();
+  // サマリーの圧縮はレイアウトを数十px変えるため、スクロール計算の前に確定させる
+  // （toggle イベントは非同期のため、ここで同期しておかないと見出しがステッパーに潜る）
+  syncSummaryCompact_();
   var title = $('#step2-title');
   var target = (title && title.closest ? title.closest('section') : null) || phase1;
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -9651,6 +9737,7 @@ function bindEvents() {
         if (other && index + 1 !== n && other.open) other.open = false;
       });
       updatePhaseWizard_();
+      syncSummaryCompact_();
     });
   });
 
@@ -9881,10 +9968,12 @@ function init() {
   SAVE_BUTTON_HTML = $('#save-btn').innerHTML;
 
   bindEvents();
+  bindKeyboardDock_();
   updateInfraCoordinates();
   syncTakeoffSummary();
   switchTab(initialTab());
   renderPhaseCta_();
+  syncSummaryCompact_();
   initDraftBanner();
 
   // カタログ取得前でもフォームを操作できるよう、先に選択肢を描画する

@@ -9,6 +9,8 @@
  *   4. フェーズ連動CTAが 1 フェーズ 1 つで、対象要素が実在する
  *   5. 保存ボタンはフォーム外（固定ドック）から `form="entry-form"` で送信できる
  *   6. ヘルプのボトムシートに全 `data-help` トリガーのセクションがある
+ *   7. ピンチズーム可 / ステッパーはサマリーより上 / サマリーの圧縮表示
+ *   8. 下余白の一元管理 / キーボード時のドック退避 / タブ別スクロール保持
  *
  * 実行: node --test tests/
  */
@@ -109,4 +111,46 @@ test('フェーズステッパーは1フェーズだけを表示する実装に�
   assert.match(JS, /function renderPhaseCta_/);
   // 進む方向は必須項目でブロックする
   assert.match(JS, /validatePhase1\(\)[\s\S]{0,400}setPhaseVisibility_\(1\)/);
+});
+
+test('ピンチズームを許可し、屋外視認性の 130% は維持する', () => {
+  const meta = HTML.match(/<meta name="viewport" content="([^"]+)"/);
+  assert.ok(meta, 'viewport メタがありません');
+  assert.match(meta[1], /width=device-width/);
+  assert.ok(!/user-scalable\s*=\s*no/.test(meta[1]), 'ピンチズームが禁止されています: ' + meta[1]);
+  assert.ok(!/maximum-scale/.test(meta[1]), '拡大上限が設定されています: ' + meta[1]);
+  assert.match(HTML, /html \{[^}]*font-size: 130%/, '屋外視認性の 130% 固定が外れています');
+});
+
+test('判断サマリーはステッパーの下にあり、フェーズ1表示中は圧縮される', () => {
+  const wizardAt = HTML.indexOf('id="phase-wizard"');
+  const summaryAt = HTML.indexOf('id="decision-summary"');
+  assert.ok(wizardAt > 0 && summaryAt > 0, 'ステッパーまたは判断サマリーがありません');
+  assert.ok(wizardAt < summaryAt, 'ステッパーは判断サマリーより上に配置してください');
+  assert.match(HTML, /#decision-summary\.is-compact/);
+  assert.match(JS, /function syncSummaryCompact_/);
+  // ステッパー操作・フェーズ開閉・初期化のすべてで圧縮状態を同期する
+  const calls = (JS.match(/syncSummaryCompact_\(\)/g) || []).length;
+  assert.ok(calls >= 3, 'syncSummaryCompact_ の呼び出しが不足しています: ' + calls);
+});
+
+test('固定ドックの下余白は一箇所で管理する（二重取りしない）', () => {
+  // 本文側の pb-28 と body の padding-bottom が併存すると末尾が約145px無駄に伸びる
+  assert.ok(!/class="mx-auto max-w-4xl px-3 pb-28/.test(HTML), '本文側の pb-28 が残っています');
+  assert.match(HTML, /body \{ padding-bottom: calc\(8\.75rem \+ env\(safe-area-inset-bottom\)\); \}/);
+});
+
+test('ソフトキーボード表示中は固定ドックを退避する', () => {
+  assert.match(HTML, /body\.is-keyboard #bottom-dock \{ display: none; \}/);
+  assert.match(JS, /function syncDockForKeyboard_/);
+  assert.match(JS, /visualViewport/);
+  assert.match(JS, /function bindKeyboardDock_/);
+  assert.match(JS, /bindKeyboardDock_\(\);/);
+});
+
+test('タブ切替はタブごとのスクロール位置を保持する', () => {
+  assert.match(JS, /var tabScrollY_ = \{\};/);
+  assert.match(JS, /tabScrollY_\[activeTab_\] = window\.scrollY/);
+  // 同じタブの再タップは先頭へ、別タブへは前回の位置へ戻す
+  assert.match(JS, /var top = switching \? \(tabScrollY_\[name\] \|\| 0\) : 0;/);
 });

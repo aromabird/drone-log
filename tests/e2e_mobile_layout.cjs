@@ -9,7 +9,10 @@
  *   5. フェーズに応じてCTAが1つだけ切り替わる
  *   6. ヘルプはボトムシートで開閉でき、該当セクションだけが開く
  *   7. 設定はヘッダーの歯車から開ける
- *   8. 横スクロールなし / タップ領域44px以上 / ページ全高の回帰ガード
+ *   8. 横スクロールなし / タップ領域44px以上 / ピンチズーム可 / ページ全高の回帰ガード
+ *   9. スクロール0でもステッパーが見え、フェーズ1表示中はサマリーが圧縮される
+ *  10. ソフトキーボード表示中はドックを退避し、タブを行き来しても位置を失わない
+ *  11. ピンチズーム（2倍）でも固定ドック・ボトムナビが崩れない
  *
  * 実行: node tests/e2e_mobile_layout.cjs
  */
@@ -104,9 +107,34 @@ async function main() {
       'ボトムナビが3項目ではありません: ' + initial.navTabs.join('|'));
     assert(initial.openPhases.join('|') === 'phase1',
       '開いているフェーズが1つだけではありません: ' + initial.openPhases.join('|'));
-    assert(initial.scrollHeight < 6300,
-      'ページ全高が回帰しています（変更前 7574px 前後）: ' + initial.scrollHeight);
+    assert(initial.scrollHeight < 5700,
+      'ページ全高が回帰しています（モバイル・シェル導入後 5963px / 余白圧縮後 5405px 前後）: ' + initial.scrollHeight);
     console.log('1) ファーストビュー / 固定ドック / 3項目ナビ / 常に1フェーズ OK');
+
+    // 1b) スクロール0でもステッパーが見え、サマリーはフェーズ1表示中だけ圧縮される
+    const firstView = await page.evaluate(() => {
+      const wiz = document.querySelector('#phase-wizard').getBoundingClientRect();
+      const summary = document.querySelector('#decision-summary');
+      const input = document.querySelector('#flight-takeoff-place').getBoundingClientRect();
+      return {
+        wizardTop: Math.round(wiz.top),
+        wizardBottom: Math.round(wiz.bottom),
+        innerHeight: window.innerHeight,
+        compact: summary.classList.contains('is-compact'),
+        summaryHeight: Math.round(summary.getBoundingClientRect().height),
+        inputHeight: Math.round(input.height),
+        viewportMeta: document.querySelector('meta[name="viewport"]').getAttribute('content')
+      };
+    });
+    assert(firstView.wizardTop >= 0 && firstView.wizardBottom <= firstView.innerHeight,
+      'スクロール0でステッパーが見えていません: ' + JSON.stringify(firstView));
+    assert(firstView.compact, 'フェーズ1表示中に判断サマリーが圧縮されていません: ' + JSON.stringify(firstView));
+    assert(firstView.inputHeight >= 44,
+      '入力欄のタップ領域が44px未満です: ' + firstView.inputHeight);
+    assert(firstView.viewportMeta.indexOf('user-scalable=no') === -1 &&
+      firstView.viewportMeta.indexOf('maximum-scale') === -1,
+      'ピンチズームが禁止されています: ' + firstView.viewportMeta);
+    console.log('1b) ステッパー常時可視 / サマリー圧縮 / 入力欄44px以上 / ピンチズーム可 OK');
 
     await page.screenshot({ path: '/tmp/dlog_mobile_firstview.png' });
 
@@ -263,9 +291,74 @@ async function main() {
     });
     console.log('6) 設定（歯車）/ フライト復帰でCTA再表示 OK');
 
+    // 7) ソフトキーボード表示中は固定ドックを退避する（入力欄が隠れない）
+    const kb = await page.evaluate(() => {
+      const dockEl = document.querySelector('#bottom-dock');
+      const shown = syncDockForKeyboard_(400);
+      const state = {
+        shown,
+        hiddenByClass: document.body.classList.contains('is-keyboard'),
+        dockHidden: getComputedStyle(dockEl).display === 'none'
+      };
+      state.restored = syncDockForKeyboard_(0);
+      state.visibleAgain = getComputedStyle(dockEl).display !== 'none';
+      return state;
+    });
+    assert(kb.shown && kb.hiddenByClass && kb.dockHidden,
+      'キーボード表示中にドックが退避していません: ' + JSON.stringify(kb));
+    assert(!kb.restored && kb.visibleAgain,
+      'キーボードを閉じてもドックが戻りません: ' + JSON.stringify(kb));
+    console.log('7) キーボード表示時のドック退避 OK');
+
+    // 8) タブを行き来してもスクロール位置を失わない
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const beforeTab = await page.evaluate(() => Math.round(window.scrollY));
+    await page.evaluate(() => document.querySelector('#bottom-nav [data-tab="log"]').click());
+    await page.waitForFunction(() => !document.querySelector('#panel-log').classList.contains('hidden'));
+    const logTop = await page.evaluate(() => Math.round(window.scrollY));
+    await page.evaluate(() => document.querySelector('#bottom-nav [data-tab="entry"]').click());
+    await page.waitForFunction(() => !document.querySelector('#panel-entry').classList.contains('hidden'));
+    await new Promise((r) => setTimeout(r, 300));
+    const backTop = await page.evaluate(() => Math.round(window.scrollY));
+    assert(Math.abs(backTop - beforeTab) <= 2,
+      'タブ復帰時にスクロール位置が復元されていません: ' +
+      JSON.stringify({ beforeTab, logTop, backTop }));
+    console.log('8) タブ別スクロール位置の保持 OK');
+
+    // 9) ピンチズーム（拡大）しても固定シェルが崩れない
+    const client = await page.createCDPSession();
+    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await new Promise((r) => setTimeout(r, 300));
+    const zoomed = await page.evaluate(() => {
+      const rectOf = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return {
+          top: Math.round(r.top), bottom: Math.round(r.bottom),
+          left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height)
+        };
+      };
+      return {
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        dock: rectOf('#bottom-dock'),
+        nav: rectOf('#bottom-nav'),
+        navTabs: document.querySelectorAll('#bottom-nav .tab-btn').length,
+        scrollWidth: document.documentElement.scrollWidth
+      };
+    });
+    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    assert(zoomed.dock.bottom === zoomed.innerHeight &&
+      zoomed.dock.left === 0 && zoomed.dock.right === zoomed.innerWidth,
+      'ズーム後に固定ドックが画面下端いっぱいに残っていません: ' + JSON.stringify(zoomed.dock));
+    assert(zoomed.nav.bottom === zoomed.innerHeight && zoomed.navTabs === 3,
+      'ズーム後にボトムナビが崩れています: ' + JSON.stringify({ nav: zoomed.nav, tabs: zoomed.navTabs }));
+    assert(zoomed.scrollWidth <= zoomed.innerWidth + 1,
+      'ズーム後に横スクロールが発生しています: ' + JSON.stringify({ w: zoomed.scrollWidth, iw: zoomed.innerWidth }));
+    console.log('9) ピンチズーム（2倍）でも固定ドック・ナビが崩れない OK');
+
     assert(pageErrors.length === 0, 'ページ内JSエラー: ' + pageErrors.join(' / '));
     assert(consoleErrors.length === 0, 'console error: ' + consoleErrors.join(' / '));
-    console.log('7) JSエラー / console error 0件 OK');
+    console.log('10) JSエラー / console error 0件 OK');
     console.log('MOBILE LAYOUT E2E PASSED（/tmp/dlog_mobile_firstview.png, /tmp/dlog_mobile_phase2.png）');
   } finally {
     if (browser) await browser.close();
