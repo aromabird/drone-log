@@ -138,7 +138,40 @@ test('判断サマリーはステッパーの下にあり、フェーズ1表示�
 test('固定ドックの下余白は一箇所で管理する（二重取りしない）', () => {
   // 本文側の pb-28 と body の padding-bottom が併存すると末尾が約145px無駄に伸びる
   assert.ok(!/class="mx-auto max-w-4xl px-3 pb-28/.test(HTML), '本文側の pb-28 が残っています');
-  assert.match(HTML, /body \{ padding-bottom: calc\(8\.75rem \+ env\(safe-area-inset-bottom\)\); \}/);
+  // ドック実測 144px に対して 8.75rem(140px) では 4px 潜るため 9.25rem に広げている
+  assert.match(HTML, /body \{ padding-bottom: calc\(9\.25rem \+ env\(safe-area-inset-bottom\)\); \}/);
+});
+
+test('AIコメントはチップ＋全文パネルで表示し、行クランプで切らない', () => {
+  // サマリーのチップは短い要点のみ（line-clamp / overflow:hidden を持たない）
+  assert.ok(!/-webkit-line-clamp/.test(HTML), 'line-clamp が残っています（AIコメントが切れます）');
+  const chip = HTML.match(/<button[^>]*id="summary-ai"[^>]*>/);
+  assert.ok(chip, '#summary-ai が button ではありません');
+  assert.match(chip[0], /aria-controls="summary-ai-panel"/);
+  assert.match(chip[0], /aria-expanded="false"/);
+  assert.match(chip[0], /type="button"/);
+  // 開閉対象の全文パネルと、改行を保持する本文がある
+  assert.match(HTML, /<div id="summary-ai-panel"[^>]*hidden/);
+  assert.match(HTML, /<p id="summary-ai-full" class="whitespace-pre-line"><\/p>/);
+  // 補助である旨の注記を常時表示する
+  assert.match(HTML, /AI診断は補助です。最終判断と現地確認は操縦者が行ってください。/);
+  // JS 側の開閉・文言生成・再診断時のリセット
+  assert.match(JS, /function setSummaryAiExpanded_\(open\)/);
+  assert.match(JS, /function toggleSummaryAi_\(\)/);
+  assert.match(JS, /summaryAiBtn\.addEventListener\('click', toggleSummaryAi_\)/);
+  assert.match(JS, /chip\.setAttribute\('aria-expanded'/);
+  assert.match(JS, /function buildAiComment\(text\)/);
+  assert.match(JS, /function buildAiChipLabel\(headline\)/);
+  // 新しい診断・リセットでは折りたたみに戻す（開きっぱなしの空パネルを残さない）
+  const resets = (JS.match(/setSummaryAiExpanded_\(false\);/g) || []).length;
+  assert.ok(resets >= 3, '折りたたみリセットが不足しています: ' + resets);
+  // クリップしない（本文は高さ制限・overflow を持たない）
+  const panelCss = HTML.match(/#summary-ai-panel \{[\s\S]*?\}/);
+  assert.ok(panelCss, '#summary-ai-panel のスタイルがありません');
+  assert.ok(!/overflow\s*:\s*hidden/.test(panelCss[0]), '全文パネルが overflow:hidden で切られます');
+  assert.ok(!/max-height\s*:/.test(panelCss[0]), '全文パネルに高さ制限があります');
+  // 展開時にドックへ潜らないよう下側のスクロール余白を持つ
+  assert.match(panelCss[0], /scroll-margin-bottom/);
 });
 
 test('ソフトキーボード表示中は固定ドックを退避する', () => {

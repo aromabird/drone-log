@@ -134,7 +134,11 @@ async function main() {
       categoryText: document.querySelector('#summary-category').textContent,
       airspaceText: document.querySelector('#summary-airspace').textContent,
       warningCount: document.querySelectorAll('#summary-warnings > li').length,
-      aiText: document.querySelector('#summary-ai').textContent,
+      aiText: document.querySelector('#summary-ai').textContent.trim(),
+      aiExpanded: document.querySelector('#summary-ai').getAttribute('aria-expanded'),
+      aiPanelHidden: document.querySelector('#summary-ai-panel').classList.contains('hidden'),
+      aiFullLength: document.querySelector('#summary-ai-full').textContent.length,
+      aiChipHeight: Math.round(document.querySelector('#summary-ai').getBoundingClientRect().height),
       lat: document.querySelector('#flight-lat').value,
       lng: document.querySelector('#flight-lng').value,
       place: document.querySelector('#flight-takeoff-place').value,
@@ -158,8 +162,17 @@ async function main() {
     assert(flow.place.indexOf('香取市') !== -1, '逆ジオコーディング結果が入っていません: ' + flow.place);
     assert(flow.envVisible && flow.infraVisible && flow.aiVisible,
       '環境・周辺・AIのいずれかが表示されていません');
-    assert(flow.aiText.indexOf('AI:') === 0 && flow.aiText.length > 5,
-      'AI要約がサマリーに入っていません: ' + flow.aiText);
+    assert(flow.aiText.indexOf('AI診断') === 0 && flow.aiText.length > 5,
+      'AIコメントのチップがサマリーに入っていません: ' + flow.aiText);
+    assert(flow.aiText.indexOf('…') === -1,
+      'AIコメントのチップが省略記号で切られています（全文はパネル側に出す）: ' + flow.aiText);
+    assert(flow.aiExpanded === 'false' && flow.aiPanelHidden,
+      'AIコメント全文がタップ前に開いています: ' + flow.aiExpanded);
+    assert(flow.aiFullLength > flow.aiText.length,
+      'AIコメント全文がチップより長くありません: chip=' + flow.aiText.length +
+      ' full=' + flow.aiFullLength);
+    assert(flow.aiChipHeight <= 56,
+      'AIチップが縦に伸びて圧迫感があります: ' + flow.aiChipHeight);
     assert(flow.warningCount >= 1 && flow.warningCount <= 3,
       '地上警告が1〜3件ではありません: ' + flow.warningCount);
     assert(['要確認', '判断材料あり', '一部未確認'].indexOf(flow.stateText) !== -1,

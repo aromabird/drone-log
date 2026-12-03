@@ -68,7 +68,7 @@
       padding: 0.6rem 0.9rem !important;
     }
     /* 小型コントロール（ヘルプ・チップ・固定ドックのCTA・地図ズーム）は 3rem 強制の対象外。 */
-    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.dock-cta):not(.map-zoom) {
+    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.dock-cta):not(.map-zoom):not(#summary-ai) {
       height: auto !important;
       min-height: 2.5rem !important;
       padding: 0.6rem 0.9rem !important;
@@ -140,7 +140,38 @@
       max-width: 100%; border-radius: 9999px; padding: .15rem .55rem;
       font-size: .75rem; line-height: 1.35; overflow-wrap: anywhere;
     }
-    #summary-ai:not(.hidden) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    /* AI要約は「短いチップ」＋タップで全文。以前は line-clamp:2 と90文字カットで
+       文が途中で切れていたため、チップ側では一切クリップしない（折り返しのみ）。
+       タップ領域は 44px を確保しつつ、フォント・余白はチップ専用（button 汎用の
+       !important ルールからは除外する）。 */
+    #summary-ai {
+      display: flex; align-items: center; gap: .35rem; width: 100%;
+      min-height: 44px; border-radius: .5rem; background: #eef2ff; padding: .3rem .5rem;
+      text-align: left; font-size: .75rem; font-weight: 700; line-height: 1.35; color: #312e81;
+    }
+    #summary-ai.hidden { display: none; }
+    #summary-ai:active { background: #e0e7ff; }
+    #summary-ai .summary-ai-icon { flex: none; font-size: .75rem; color: #4338ca; }
+    #summary-ai .summary-ai-chip-label {
+      min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: normal;
+    }
+    #summary-ai .summary-ai-chip-more {
+      flex: none; border-radius: 9999px; background: #fff;
+      padding: .05rem .4rem; font-size: .625rem; font-weight: 800; color: #4338ca;
+      box-shadow: inset 0 0 0 1px #c7d2fe;
+    }
+    #summary-ai .summary-ai-chevron { flex: none; font-size: .625rem; color: #6366f1; transition: transform .15s ease; }
+    #summary-ai[aria-expanded="true"] .summary-ai-chevron { transform: rotate(180deg); }
+    /* 全文本文はクリップしない（高さ制限・overflow:hidden を付けない）。
+       展開時の scrollIntoView がドックに潜らないよう下側のスクロール余白を確保する。 */
+    #summary-ai-panel {
+      margin-top: .25rem; border-radius: .5rem; background: #eef2ff;
+      padding: .5rem .625rem; font-size: .75rem; line-height: 1.6;
+      color: #1e1b4b; overflow-wrap: anywhere;
+      scroll-margin-bottom: calc(9.25rem + env(safe-area-inset-bottom));
+    }
+    #summary-ai-panel.hidden { display: none; }
+    #summary-ai-note { margin-top: .35rem; font-size: .6875rem; font-weight: 700; color: #92400e; }
     .flow-track { height: .5rem; overflow: hidden; border-radius: 9999px; background: #e2e8f0; }
     .flow-fill { height: 100%; width: 0; border-radius: 9999px; background: #2563eb; transition: width .2s ease; }
     details > summary { min-height: 44px; }
@@ -262,8 +293,9 @@
     .bottom-nav .tab-btn i { font-size: 1rem; }
     .bottom-nav .tab-btn.tab-active { background: #eff6ff; color: #0f172a; box-shadow: none; }
     /* ドックに本文が隠れないよう下余白を確保（実測ドック高 144px ＋ 余裕）。
-       本文側の pb-28 は廃止し、ここ1か所で管理する（二重取りで約145px無駄に伸びていた）。 */
-    body { padding-bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
+       本文側の pb-28 は廃止し、ここ1か所で管理する（二重取りで約145px無駄に伸びていた）。
+       8.75rem(140px) ではドック実測144pxに4px足りず最下部が潜るため 9.25rem(148px) にする。 */
+    body { padding-bottom: calc(9.25rem + env(safe-area-inset-bottom)); }
     #toast { bottom: calc(9.5rem + env(safe-area-inset-bottom)) !important; }
     /* ソフトキーボード表示中はドックを退避し、入力欄が隠れないようにする */
     body.is-keyboard #bottom-dock { display: none; }
@@ -390,7 +422,14 @@
           </div>
 
           <ul id="summary-warnings" class="mt-1.5"></ul>
-          <p id="summary-ai" class="mt-1.5 hidden rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold leading-relaxed text-indigo-900"></p>
+          <!-- AIコメント: チップは短い要点のみ。タップで全文（クリップなし）を開く -->
+          <button type="button" id="summary-ai" class="mt-1.5 hidden"
+                  aria-expanded="false" aria-controls="summary-ai-panel"
+                  aria-label="AI診断コメントの全文を開く"><i class="fas fa-wand-magic-sparkles summary-ai-icon" aria-hidden="true"></i><span id="summary-ai-label" class="summary-ai-chip-label">AI診断あり（タップで詳細）</span><span class="summary-ai-chip-more" aria-hidden="true">詳細</span><i id="summary-ai-chevron" class="fas fa-chevron-down summary-ai-chevron" aria-hidden="true"></i></button>
+          <div id="summary-ai-panel" class="hidden" role="region" aria-label="AI診断コメント全文">
+            <p id="summary-ai-full" class="whitespace-pre-line"></p>
+            <p id="summary-ai-note">※AI診断は補助です。最終判断と現地確認は操縦者が行ってください。</p>
+          </div>
 
           <div id="flow-status" class="mt-1.5 hidden rounded-xl bg-slate-50 px-2.5 py-1.5" role="status" aria-live="polite">
             <div class="flex items-center justify-between gap-2">
@@ -1621,7 +1660,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.4.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.4.2</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2407,6 +2446,25 @@ function summarizeBuildingProximity(result, within30mChecked) {
   };
 }
 /**
+ * 診断文の1行を表示用に正規化する（見出し記号・箇条書き記号・強調記号を落とす）。
+ *
+ * @param {string} line 1行分のテキスト
+ * @return {string} 正規化した1行
+ */
+function normalizeAiLine_(line) {
+  return String(line === null || line === undefined ? '' : line)
+    .replace(/^\s*(?:#{1,6}\s*|[-*・•>]\s*|\d+[.)]\s*)/, '')
+    .replace(/[`*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 見出しだけの行（「総合判定」等）か。本文が無いので表示から除く。 */
+function isAiHeadingOnly_(line) {
+  return /^(総合判定|判定|結論|診断|診断結果|概要|summary|overall)\s*[:：]?\s*$/i.test(line);
+}
+
+/**
  * AI 診断文から、判断サマリー用の1行テキストを作る。
  *
  * Markdown の見出し・箇条書き記号・強調記号を落とし、最初の意味のある行を
@@ -2423,13 +2481,9 @@ function summarizeAiDiagnosis(text, maxChars) {
   var lines = raw.replace(/\r\n?/g, '\n').split('\n');
   var picked = '';
   for (var i = 0; i < lines.length; i++) {
-    var line = lines[i]
-      .replace(/^\s*(?:#{1,6}\s*|[-*・•>]\s*|\d+[.)]\s*)/, '')
-      .replace(/[`*_~]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    var line = normalizeAiLine_(lines[i]);
     if (!line) continue;
-    if (/^(総合判定|判定|結論|診断|診断結果|概要|summary|overall)\s*[:：]?\s*$/i.test(line)) continue;
+    if (isAiHeadingOnly_(line)) continue;
     picked = line;
     break;
   }
@@ -2445,6 +2499,95 @@ function summarizeAiDiagnosis(text, maxChars) {
 }
 
 /**
+ * 診断文を「チップ用の短い要点」と「全文」に分解する。
+ *
+ * 文が途中で欠けないことを最優先する。チップは読点などの区切りまでで短縮し、
+ * 区切りが見つからない場合は汎用文言へフォールバックする（`…` で切り捨てない）。
+ * 全文は改行を保ったまま返し、呼び出し側でクリップせずに表示する。
+ *
+ * @param {string} text AI 診断文
+ * @return {{full: string, headline: string, points: string[], chip: string}}
+ */
+function buildAiComment(text) {
+  var raw = String(text === null || text === undefined ? '' : text).replace(/\r\n?/g, '\n');
+  var full = raw.trim();
+  if (!full) return { full: '', headline: '', points: [], chip: '' };
+
+  var lines = [];
+  full.split('\n').forEach(function (line) {
+    var value = normalizeAiLine_(line);
+    if (!value || isAiHeadingOnly_(value)) return;
+    if (lines.indexOf(value) >= 0) return; // 同じ行の繰り返しは落とす
+    lines.push(value);
+  });
+
+  // 改行の無い長文（箇条書き指示を無視した場合）は「。」で文分割して要点を作る。
+  if (lines.length === 1 && Array.from(lines[0]).length >= 40) {
+    var sentences = [];
+    lines[0].split('。').forEach(function (part) {
+      var sentence = part.trim();
+      if (sentence) sentences.push(sentence + '。');
+    });
+    if (sentences.length > 1) lines = sentences;
+  }
+
+  var headline = lines.length ? lines[0] : '';
+  return {
+    full: full,
+    headline: headline,
+    points: lines.slice(1, 4),
+    chip: buildAiChipLabel(headline)
+  };
+}
+
+/**
+ * チップ文言の末尾に残った接続助詞（「だが」「ですが」「ので」等）を落とす。
+ *
+ * 「飛行条件は概ね整っていますが」で終わると文が途中に見えるため、
+ * 6文字以上残る場合だけ削る（「確認のため」のような短い語はそのまま残す）。
+ *
+ * @param {string} text チップ候補の文言
+ * @return {string} 整形後の文言
+ */
+function trimAiChipTail_(text) {
+  var value = String(text === null || text === undefined ? '' : text).replace(/[、，,]\s*$/, '');
+  var patterns = [
+    /(?:が|けど|けれども|けれど|ので|のに)$/,
+    /(?:の)?ため$/
+  ];
+  for (var i = 0; i < patterns.length; i++) {
+    if (!patterns[i].test(value)) continue;
+    var stripped = value.replace(patterns[i], '');
+    if (Array.from(stripped).length >= 6) return stripped;
+  }
+  return value;
+}
+
+/**
+ * チップに出す短い要点を作る（文の途中では切らない）。
+ *
+ * @param {string} headline 診断文の1行目
+ * @return {string} チップ文言
+ */
+function buildAiChipLabel(headline) {
+  var fallback = 'AI診断あり（タップで詳細）';
+  var text = String(headline === null || headline === undefined ? '' : headline)
+    .replace(/^[^:：]{2,12}[:：]\s*/, '') // 「総合判断: 」等のラベルを落とす
+    .replace(/[。．.]+$/, '')
+    .trim();
+  if (!text) return fallback;
+
+  var chars = Array.from(text);
+  var limit = 20;
+  if (chars.length <= limit) return 'AI診断: ' + trimAiChipTail_(text);
+
+  var cut = chars.slice(0, limit).join('');
+  var index = Math.max(cut.lastIndexOf('、'), cut.lastIndexOf('，'), cut.lastIndexOf(','));
+  if (index >= 8) return 'AI診断: ' + trimAiChipTail_(text.slice(0, index));
+  return fallback;
+}
+
+/**
  * 判断サマリー（カテゴリー・空域・地上リスク・AI要約）を組み立てる。
  *
  * 「安全」と断定せず、確認済み／未確認／要確認だけを返す。DOM には触れない。
@@ -2455,7 +2598,7 @@ function summarizeAiDiagnosis(text, maxChars) {
  * @param {Object|null} input.infraResult /api/check-infrastructure の応答
  * @param {Object|null} input.aiResult /api/diagnose の応答
  * @param {boolean} input.within30mChecked 「30m未満」がチェック済みか
- * @return {Object} { status, categoryCode, categoryLabel, categoryDetail, airspace, warnings, aiText }
+ * @return {Object} { status, categoryCode, categoryLabel, categoryDetail, airspace, warnings, aiText, ai }
  */
 function buildDecisionSummary(input) {
   var opts = input || {};
@@ -2585,7 +2728,9 @@ function buildDecisionSummary(input) {
     categoryDetail: categoryDetail,
     airspace: airspace,
     warnings: sortedWarnings,
-    aiText: summarizeAiDiagnosis(aiResult && aiResult.diagnosis, 90)
+    aiText: summarizeAiDiagnosis(aiResult && aiResult.diagnosis, 90),
+    // チップ（短い要点）と全文（クリップなし）用の分解結果。
+    ai: buildAiComment(aiResult && aiResult.diagnosis)
   };
 }
 /* === DLOG_PURE_END === */
@@ -3222,7 +3367,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.4.0-local',
+    version: '1.4.2-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -6449,6 +6594,39 @@ function renderFlowStatus() {
   }
 }
 
+/**
+ * サマリーのAIコメント全文を開いているか。
+ * localStorage へ保存する入力状態ではないため state.entry には載せない。
+ */
+var summaryAiExpanded = false;
+
+/**
+ * AIコメント全文の開閉をDOMへ反映する。
+ *
+ * @param {boolean} open 開くなら true
+ */
+function setSummaryAiExpanded_(open) {
+  summaryAiExpanded = !!open;
+  var chip = $('#summary-ai');
+  if (chip) {
+    chip.setAttribute('aria-expanded', summaryAiExpanded ? 'true' : 'false');
+    chip.setAttribute('aria-label', summaryAiExpanded
+      ? 'AI診断コメントの全文を閉じる'
+      : 'AI診断コメントの全文を開く');
+  }
+  var panel = $('#summary-ai-panel');
+  if (panel) panel.classList.toggle('hidden', !summaryAiExpanded);
+  if (summaryAiExpanded && panel) {
+    // 展開直後に末尾がドックへ潜らないよう、下側の余白（scroll-margin）込みで寄せる。
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+/** AIコメント全文の開閉を切り替える（チップのタップ） */
+function toggleSummaryAi_() {
+  setSummaryAiExpanded_(!summaryAiExpanded);
+}
+
 /** カテゴリー・空域・地上警告・AI要約を1か所にまとめて描画する */
 function renderDecisionSummary() {
   var card = $('#decision-summary');
@@ -6507,11 +6685,18 @@ function renderDecisionSummary() {
     });
   }
 
+  // AIコメント: チップは短い要点のみ。全文はタップで開く（クリップしない）。
   var aiEl = $('#summary-ai');
+  var ai = summary.ai || { full: '', headline: '', points: [], chip: '' };
   if (aiEl) {
-    aiEl.textContent = summary.aiText ? 'AI: ' + summary.aiText : '';
-    aiEl.classList.toggle('hidden', !summary.aiText);
+    var aiLabel = $('#summary-ai-label');
+    if (aiLabel) aiLabel.textContent = ai.chip || 'AI診断あり（タップで詳細）';
+    aiEl.classList.toggle('hidden', !ai.full);
+    // 診断が無くなったら開いていた全文も閉じる（開きっぱなしで空パネルが残らないように）。
+    if (!ai.full) setSummaryAiExpanded_(false);
   }
+  var aiFull = $('#summary-ai-full');
+  if (aiFull) aiFull.textContent = ai.full || '';
 
   renderFlowStatus();
   var p1 = $('#phase1');
@@ -8737,6 +8922,7 @@ function resetAiResult() {
   if (meta) meta.textContent = '';
   aiSetStatus('');
   setAiButtonsBusy(false);
+  setSummaryAiExpanded_(false);
   renderDecisionSummary();
 }
 
@@ -8768,6 +8954,8 @@ function renderAiResult(result, image) {
 
   var summary = $('#ai-summary');
   if (summary) summary.textContent = result.diagnosis || '';
+  // 新しい診断はチップ（折りたたみ）から表示し、全文はユーザーのタップで開く。
+  setSummaryAiExpanded_(false);
   renderDecisionSummary();
 }
 
@@ -9711,6 +9899,8 @@ function bindEvents() {
   if (runAllBtn) runAllBtn.addEventListener('click', handleRunAllCheck);
   var summaryDetailsBtn = $('#btn-summary-details');
   if (summaryDetailsBtn) summaryDetailsBtn.addEventListener('click', handleShowSummaryDetails);
+  var summaryAiBtn = $('#summary-ai');
+  if (summaryAiBtn) summaryAiBtn.addEventListener('click', toggleSummaryAi_);
   var phase1NextBtn = $('#btn-phase1-next');
   if (phase1NextBtn) phase1NextBtn.addEventListener('click', handlePhase1Next);
 

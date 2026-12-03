@@ -35,6 +35,9 @@ const {
   shouldAutoCheckNight,
   summarizeBuildingProximity,
   summarizeAiDiagnosis,
+  buildAiComment,
+  buildAiChipLabel,
+  trimAiChipTail_,
   buildDecisionSummary
 } = context;
 
@@ -225,6 +228,69 @@ test('summarizeAiDiagnosis: Markdown を落として1行にし、長文は切り
     'あああああああああ…');
 });
 
+test('buildAiComment: チップ用の短い要点とクリップしない全文を返す', () => {
+  const empty = buildAiComment(null);
+  assert.equal(empty.full, '');
+  assert.equal(empty.headline, '');
+  assert.equal(empty.points.length, 0);
+  assert.equal(empty.chip, '');
+  assert.equal(buildAiComment('   ').full, '');
+
+  const diagnosis = [
+    '## 総合判定',
+    '・総合判断: 飛行条件は概ね良好だが、南側の配電線と歩行者に注意。',
+    '・空域: DIDのため特定飛行の許可が必要です。',
+    '・30m・周辺: 建物まで約12m。離隔確保か立入管理措置が必要。',
+    '・現地確認: 離着陸地点の退避経路と補助者配置を確認。',
+    '・総合判断: 飛行条件は概ね良好だが、南側の配電線と歩行者に注意。'
+  ].join('\n');
+  const comment = buildAiComment(diagnosis);
+
+  // 全文は改行を保ったまま（クリップ・切り詰めをしない）
+  assert.equal(comment.full, diagnosis);
+  assert.ok(comment.full.length > 150);
+  assert.equal(comment.headline, '総合判断: 飛行条件は概ね良好だが、南側の配電線と歩行者に注意。');
+  assert.equal(comment.points.length, 3);
+  assert.ok(comment.points[0].startsWith('空域:'));
+  // 重複行は落とし、全文側は残す
+  assert.equal(comment.points.filter((p) => p.indexOf('総合判断:') === 0).length, 0);
+  // チップは文の途中で切らず、読点までで短縮する
+  assert.ok(!comment.chip.endsWith('…'), 'チップが省略記号で終わっています: ' + comment.chip);
+  assert.ok(comment.chip.startsWith('AI診断: '), 'チップの接頭辞が不正です: ' + comment.chip);
+  assert.ok(Array.from(comment.chip).length <= 20, 'チップが長すぎます: ' + comment.chip);
+  const chipBody = comment.chip.replace('AI診断: ', '');
+  assert.ok(comment.headline.indexOf(chipBody) >= 0,
+    'チップが1行目から切り出されていません: ' + comment.chip);
+});
+
+test('buildAiChipLabel: 区切りが無い長文は汎用文言へフォールバックする', () => {
+  assert.equal(buildAiChipLabel(''), 'AI診断あり（タップで詳細）');
+  assert.equal(buildAiChipLabel('飛行条件は良好です。'), 'AI診断: 飛行条件は良好です');
+  assert.equal(buildAiChipLabel('短い要点'), 'AI診断: 短い要点');
+  // 20文字超・読点なし → 途中で切らず汎用文言
+  const long = 'あ'.repeat(30);
+  assert.equal(buildAiChipLabel(long), 'AI診断あり（タップで詳細）');
+});
+
+test('buildAiChipLabel: 接続助詞で終わらず、文として読める形に整える', () => {
+  // 「…ですが」で終わると途中で切れたように見えるため、助詞を落として言い切る
+  assert.equal(buildAiChipLabel('総合判断: 飛行条件は概ね整っていますが、南側の配電線と歩行者に注意。'),
+    'AI診断: 飛行条件は概ね整っています');
+  assert.equal(trimAiChipTail_('飛行条件は良好ですが、'), '飛行条件は良好です');
+  // 削りすぎになる短い語はそのまま残す
+  assert.equal(trimAiChipTail_('確認のため'), '確認のため');
+  assert.equal(trimAiChipTail_('周辺確認'), '周辺確認');
+});
+
+test('buildAiComment: 改行の無い長文は「。」で文分割して要点を作る', () => {
+  const oneLine = '総合判断: 飛行条件は概ね良好です。空域はDIDのため許可が必要です。' +
+    '周辺に配電線があるため現地確認を徹底してください。';
+  const comment = buildAiComment(oneLine);
+  assert.equal(comment.full, oneLine);
+  assert.equal(comment.headline, '総合判断: 飛行条件は概ね良好です。');
+  assert.ok(comment.points[0].startsWith('空域はDIDのため'));
+  assert.ok(comment.chip.startsWith('AI診断: '));
+});
 test('buildDecisionSummary: 未確認・一部確認・要確認を区別し、最大3件に絞る', () => {
   const category = { category: 'I', label: 'カテゴリーⅠ', reasons: [] };
 
@@ -272,6 +338,9 @@ test('buildDecisionSummary: 未確認・一部確認・要確認を区別し、�
   assert.equal(attention.warnings[0].level, 'danger');
   assert.match(attention.warnings.map((w) => w.text).join(' '), /送電線|夜間/);
   assert.equal(attention.aiText, '送電線と建物に注意');
+  // AIコメントはチップ用の短い要点と全文を併せて返す（クリップしない）
+  assert.equal(attention.ai.chip, 'AI診断: 送電線と建物に注意');
+  assert.equal(attention.ai.full, '## 総合判定\n- 送電線と建物に注意');
 
   const clear = buildDecisionSummary({
     category,
