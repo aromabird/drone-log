@@ -203,3 +203,35 @@ test('フッターのバージョンは HTML の静的表記を正とし、開�
   assert.ok(localVersion, '開発用の version 定数が見つかりません');
   assert.equal(localVersion[1], staticVersion[1], 'HTML と -local のバージョンがずれています');
 });
+
+test('特定飛行チップは該当箇所へ移動するだけで、チェック状態を変更しない', () => {
+  // サマリーのチップ行（初期は非表示）と、現場環境/周辺インフラの要点チップ
+  assert.match(HTML, /<div id="summary-specific" class="hidden"[^>]*aria-label="特定飛行の該当・要確認項目"><\/div>/);
+  assert.match(HTML, /<div id="env-verdict" class="verdict-chips"[^>]*><\/div>/);
+  assert.match(HTML, /<div id="infra-verdict" class="verdict-chips"><\/div>/);
+
+  // 長い判定理由は details に畳む（要点はチップで示す）
+  const notes = HTML.match(/<details id="env-notes"[\s\S]*?<\/details>/);
+  assert.ok(notes, '#env-notes の details がありません');
+  ['env-safety-label', 'env-did-note', 'env-sun-note'].forEach((id) => {
+    assert.ok(notes[0].includes('id="' + id + '"'), '#' + id + ' が折りたたみの中にありません');
+  });
+  assert.match(notes[0], /<summary/);
+
+  // チップは data-verdict-jump を持ち、委譲ハンドラで該当箇所へ移動する
+  assert.match(JS, /data-verdict-jump="' \+ esc\(jump\)/);
+  assert.match(JS, /closest\('\[data-verdict-jump\]'\)/);
+  assert.match(JS, /handleVerdictJump_\(chip\.getAttribute\('data-verdict-jump'\)\)/);
+
+  const jumpFn = JS.match(/function handleVerdictJump_\(spec\) \{[\s\S]*?\n\}/);
+  assert.ok(jumpFn, 'handleVerdictJump_ がありません');
+  // 安全性の不変条件: 移動でチェック状態（該当）を書き換えない
+  assert.ok(!/\.checked\s*=/.test(jumpFn[0]), 'ジャンプ処理が checked を変更しています');
+  assert.ok(!/\.click\(\)/.test(jumpFn[0]), 'ジャンプ処理が click を発火しています');
+  assert.match(jumpFn[0], /scrollIntoView/);
+  // サマリーのチップ行にチェックボックスを置かない
+  const summarySpecific = HTML.match(/<div id="summary-specific"[\s\S]*?<\/div>/);
+  assert.ok(summarySpecific, '#summary-specific がありません');
+  assert.ok(!/<input/.test(summarySpecific[0]), '#summary-specific に入力要素があります');
+});
+

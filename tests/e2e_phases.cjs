@@ -376,6 +376,47 @@ async function main() {
       const toastRoot = document.querySelector('#toast');
       if (toastRoot) toastRoot.innerHTML = '';
     });
+    // 判断サマリーの特定飛行チップ: タップで該当箇所へ移動するが、チェック状態は変えない
+    const chipInfo = await page.evaluate(() => {
+      const host = document.querySelector('#summary-specific');
+      const chips = Array.from(host.querySelectorAll('[data-verdict-jump]'));
+      return {
+        visible: !host.classList.contains('hidden'),
+        texts: chips.map((c) => c.textContent.trim()),
+        jumps: chips.map((c) => c.getAttribute('data-verdict-jump')),
+        nonButton: chips.filter((c) => c.tagName !== 'BUTTON').map((c) => c.tagName)
+      };
+    });
+    assert(chipInfo.visible, 'サマリーの特定飛行チップが表示されていません');
+    assert(chipInfo.texts.length >= 1, 'サマリーの特定飛行チップがありません');
+    assert(chipInfo.nonButton.length === 0, 'チップがボタンではありません: ' + chipInfo.nonButton);
+    assert(chipInfo.texts.join(' ').indexOf('安全') === -1,
+      'チップが「安全」と断定しています: ' + chipInfo.texts);
+    assert(chipInfo.jumps.every((j) => /^(flag|infra|env):/.test(j)),
+      'チップの移動先が不正です: ' + chipInfo.jumps);
+
+    const beforeJump = await page.evaluate(() => Array.from(
+      document.querySelectorAll('#specific-flags input')
+    ).map((el) => [el.getAttribute('data-key'), el.checked]));
+    await page.evaluate(() => {
+      const chip = document.querySelector('#summary-specific [data-verdict-jump="infra:building"]') ||
+        document.querySelector('#summary-specific [data-verdict-jump]');
+      chip.click();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const afterJump = await page.evaluate(() => ({
+      states: Array.from(document.querySelectorAll('#specific-flags input'))
+        .map((el) => [el.getAttribute('data-key'), el.checked]),
+      phase1Open: document.querySelector('#phase1').open,
+      highlighted: document.querySelectorAll('.is-verdict-target').length
+    }));
+    assert(JSON.stringify(afterJump.states) === JSON.stringify(beforeJump),
+      'チップのタップで特定飛行のチェックが変わりました');
+    assert(afterJump.phase1Open, 'チップのタップでフェーズ1が開きません');
+    assert(afterJump.highlighted >= 1, '移動先の強調表示が出ていません');
+    console.log('3c-2) サマリーの特定飛行チップ / タップ移動で状態不変 OK:',
+      chipInfo.texts.join(' / '));
+
     console.log('3c) 30m以内の建物警告 + ワンタップON OK');
 
     // OSM API フォールバック等で一部未確認でも、検知済み件数とワンタップ導線を残す

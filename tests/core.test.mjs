@@ -38,7 +38,8 @@ const {
   buildAiComment,
   buildAiChipLabel,
   trimAiChipTail_,
-  buildDecisionSummary
+  buildDecisionSummary,
+  buildSpecificChips
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -291,6 +292,100 @@ test('buildAiComment: 改行の無い長文は「。」で文分割して要点�
   assert.ok(comment.points[0].startsWith('空域はDIDのため'));
   assert.ok(comment.chip.startsWith('AI診断: '));
 });
+/* --- 特定飛行チップ（判断サマリー） -------------------------------------- */
+
+/** 純粋関数のテスト用に最小限の特定飛行定義を渡す（FALLBACK_FLAG_DEFS は DLOG_PURE の外） */
+const FLAG_DEFS = [
+  { key: 'did', label: 'DID（人口集中地区）', uiLabel: '人口集中地区（DID）の上空' },
+  { key: 'night', label: '夜間', uiLabel: '夜間飛行' },
+  { key: 'within30m', label: '人・物件から30m未満', uiLabel: '人または物件から30m未満' }
+];
+
+test('buildSpecificChips: 選択中の特定飛行を短いチップにし、入力配列を変更しない', () => {
+  const flags = ['DID（人口集中地区）', '人・物件から30m未満'];
+  const snapshot = flags.slice();
+  const out = buildSpecificChips({ defs: FLAG_DEFS, flags, limit: 5 });
+
+  assert.deepEqual(plain(out.items.map((item) => [item.short, item.tone, item.jump])), [
+    ['DID', 'on', 'flag:did'],
+    ['30m未満', 'on', 'flag:within30m']
+  ]);
+  assert.equal(out.checkedCount, 2);
+  assert.equal(out.reviewCount, 0);
+  assert.equal(out.moreCount, 0);
+  assert.deepEqual(flags, snapshot, '入力の flags 配列を変更しています');
+});
+
+test('buildSpecificChips: 空域・DID・建物・電力の要確認を足し、30mチェック済みなら建物は出さない', () => {
+  const infraResult = {
+    legal_flags: [],
+    is_did: true,
+    nearby_buildings_30m_count: 3,
+    nearest_building_30m_m: 12,
+    power_risk_level: 'unknown',
+    power_unknown: true
+  };
+  const out = buildSpecificChips({
+    defs: FLAG_DEFS, flags: [], infraResult, within30mChecked: false
+  });
+  const shorts = out.items.map((item) => item.short);
+  assert.ok(!shorts.some((s) => s.indexOf('空域') === 0),
+    '空域の該当なしはサマリーの空域チップが示すため、ここでは出しません: ' + shorts);
+  assert.ok(shorts.includes('DID 要確認'), 'DID 要確認チップがありません: ' + shorts);
+  assert.ok(shorts.includes('建物 30m内3件'), '建物チップがありません: ' + shorts);
+  assert.ok(shorts.includes('電力 判定不能'), '電力チップがありません: ' + shorts);
+  assert.equal(out.reviewCount, 3);
+
+  const checkedOut = buildSpecificChips({
+    defs: FLAG_DEFS,
+    flags: ['人・物件から30m未満'],
+    infraResult,
+    within30mChecked: true
+  });
+  const checkedShorts = checkedOut.items.map((item) => item.short);
+  assert.ok(!checkedShorts.some((s) => s.indexOf('建物 30m内') === 0),
+    '30mチェック済みなのに建物チップが残っています: ' + checkedShorts);
+});
+
+test('buildSpecificChips: 「安全」と断定せず、上限超過は件数にまとめる', () => {
+  const out = buildSpecificChips({
+    defs: FLAG_DEFS,
+    flags: ['DID（人口集中地区）', '夜間', '人・物件から30m未満'],
+    envResult: { weather: { safetyStatus: 'DANGER' }, regulations: { isDID: true } },
+    limit: 2
+  });
+
+  assert.equal(out.items.length, 2);
+  assert.equal(out.moreCount, 2);
+  const texts = out.items.map((item) => item.short).join(' ');
+  assert.ok(!texts.includes('安全'), '「安全」の断定が混ざっています: ' + texts);
+});
+
+test('buildSpecificChips: 現場環境だけでも天候・夜間の要点を返す', () => {
+  const out = buildSpecificChips({
+    defs: FLAG_DEFS,
+    flags: [],
+    envResult: {
+      weather: { safetyStatus: 'DANGER' },
+      regulations: { isDID: null },
+      sun_times: { sunrise: '06:20', sunset: '16:31', is_night: true, is_twilight_margin: false }
+    }
+  });
+  const pairs = out.items.map((item) => [item.short, item.tone]);
+  assert.deepEqual(plain(pairs), [
+    ['天候 危険', 'danger'],
+    ['夜間', 'danger']
+  ]);
+});
+
+test('buildSpecificChips: 結果が無ければ空（未確認を安全とも要確認とも書かない）', () => {
+  const out = buildSpecificChips({ defs: FLAG_DEFS, flags: [] });
+  assert.deepEqual(plain(out.items), []);
+  assert.equal(out.moreCount, 0);
+  assert.equal(out.reviewCount, 0);
+  assert.equal(out.checkedCount, 0);
+});
+
 test('buildDecisionSummary: 未確認・一部確認・要確認を区別し、最大3件に絞る', () => {
   const category = { category: 'I', label: 'カテゴリーⅠ', reasons: [] };
 

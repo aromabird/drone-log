@@ -68,7 +68,7 @@
       padding: 0.6rem 0.9rem !important;
     }
     /* 小型コントロール（ヘルプ・チップ・固定ドックのCTA・地図ズーム）は 3rem 強制の対象外。 */
-    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.dock-cta):not(.map-zoom):not(#summary-ai) {
+    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.verdict-chip):not(.dock-cta):not(.map-zoom):not(#summary-ai) {
       height: auto !important;
       min-height: 2.5rem !important;
       padding: 0.6rem 0.9rem !important;
@@ -139,6 +139,32 @@
     .summary-warning {
       max-width: 100%; border-radius: 9999px; padding: .15rem .55rem;
       font-size: .75rem; line-height: 1.35; overflow-wrap: anywhere;
+    }
+    /* 特定飛行の該当／要確認チップ（判断サマリーと各ステップで共通）。
+       長い判定文を読まなくても「何に該当しているか」が分かるようにする。 */
+    #summary-specific { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .375rem; }
+    #summary-specific.hidden { display: none; }
+    .verdict-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+    .verdict-chips.hidden { display: none; }
+    .verdict-chip {
+      display: inline-flex; align-items: center; gap: .25rem;
+      border-radius: 9999px; padding: .15rem .6rem;
+      font-size: .8125rem; font-weight: 800; line-height: 1.3; white-space: nowrap;
+    }
+    .verdict-chip i { font-size: .75rem; }
+    .verdict-chip--on { background: #fef3c7; color: #92400e; box-shadow: inset 0 0 0 1px #fcd34d; }
+    .verdict-chip--warn { background: #fff7ed; color: #9a3412; box-shadow: inset 0 0 0 1px #fdba74; }
+    .verdict-chip--danger { background: #fff1f2; color: #9f1239; box-shadow: inset 0 0 0 1px #fecdd3; }
+    .verdict-chip--unknown { background: #f1f5f9; color: #475569; box-shadow: inset 0 0 0 1px #cbd5e1; }
+    .verdict-chip--count { background: #eef2ff; color: #3730a3; box-shadow: inset 0 0 0 1px #c7d2fe; }
+    .verdict-chip--info { background: #f8fafc; color: #334155; box-shadow: inset 0 0 0 1px #e2e8f0; }
+    button.verdict-chip { min-height: 44px; }
+    button.verdict-chip:active { filter: brightness(.96); }
+    /* チップから移動した先を一時的に強調する（outline ではなく shadow でレイアウトを動かさない） */
+    .is-verdict-target { animation: verdictPulse 1.6s ease-out; border-radius: .5rem; }
+    @keyframes verdictPulse {
+      0%, 55% { box-shadow: 0 0 0 3px rgba(37, 99, 235, .9); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
     }
     /* AI要約は「短いチップ」＋タップで全文。以前は line-clamp:2 と90文字カットで
        文が途中で切れていたため、チップ側では一切クリップしない（折り返しのみ）。
@@ -421,6 +447,9 @@
             <span id="summary-airspace" class="max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">空域: 未判定</span>
           </div>
 
+          <!-- 特定飛行の該当／要確認だけをチップ化。タップで該当する入力へ移動する -->
+          <div id="summary-specific" class="hidden" role="group" aria-label="特定飛行の該当・要確認項目"></div>
+
           <ul id="summary-warnings" class="mt-1.5"></ul>
           <!-- AIコメント: チップは短い要点のみ。タップで全文（クリップなし）を開く -->
           <button type="button" id="summary-ai" class="mt-1.5 hidden"
@@ -590,13 +619,14 @@
             <p id="env-status" class="mt-2 text-sm leading-relaxed text-slate-500"></p>
 
             <div id="env-result" class="mt-2 hidden space-y-2">
+              <!-- 判定の要点だけをチップ表示（長い理由は下の「判定の理由・補足」へ） -->
+              <div id="env-verdict" class="verdict-chips" role="status" aria-live="polite"></div>
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div class="rounded-lg bg-white p-2.5 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-slate-500">天候・風速</p>
                   <p id="env-weather" class="mt-0.5 text-sm font-bold text-slate-800">—</p>
                   <p id="env-wind" class="num mt-0.5 text-sm text-slate-600">—</p>
                   <span id="env-safety" class="mt-1 inline-block rounded-full px-2 py-0.5 text-sm font-bold"></span>
-                  <p id="env-safety-label" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
                 </div>
                 <div class="rounded-lg bg-white p-2.5 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-slate-500">海抜標高</p>
@@ -606,15 +636,25 @@
                 <div class="rounded-lg bg-white p-2.5 ring-1 ring-slate-200">
                   <p class="text-xs font-semibold text-slate-500">DID（人口集中地区）</p>
                   <span id="env-did" class="mt-0.5 inline-block rounded-full px-2 py-0.5 text-sm font-bold"></span>
-                  <p id="env-did-note" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
                 </div>
               </div>
               <div id="env-sun-card" class="hidden rounded-lg bg-white p-2.5 ring-1 ring-slate-200">
                 <p class="text-xs font-semibold text-slate-500">日の出・日の入り（JST）</p>
                 <p id="env-sun" class="num mt-0.5 text-sm font-bold text-slate-800">—</p>
                 <span id="env-sun-badge" class="mt-1 inline-block rounded-full px-2 py-0.5 text-sm font-bold"></span>
-                <p id="env-sun-note" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
               </div>
+              <!-- 長い判定理由は既定で閉じる（要点は上のチップで示す） -->
+              <details id="env-notes" class="rounded-lg bg-white/70 ring-1 ring-slate-200">
+                <summary class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold text-slate-600">
+                  <span><i class="fas fa-circle-info mr-1.5" aria-hidden="true"></i>判定の理由・補足</span>
+                  <i class="fas fa-chevron-down flex-none text-xs text-slate-400 transition-transform" aria-hidden="true"></i>
+                </summary>
+                <div class="px-2.5 pb-2.5">
+                  <p id="env-safety-label" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
+                  <p id="env-did-note" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
+                  <p id="env-sun-note" class="mt-1 text-sm leading-relaxed text-slate-600"></p>
+                </div>
+              </details>
               <details class="mt-2 rounded-lg bg-white/70 ring-1 ring-slate-200">
                 <summary class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold text-slate-600">
                   <span><i class="fas fa-circle-info mr-1.5" aria-hidden="true"></i>取得元・取得時刻</span>
@@ -754,13 +794,15 @@
 
               <div id="infra-result" class="mt-2 hidden rounded-lg border p-3" role="status" aria-live="polite" aria-atomic="true">
                 <p id="infra-title" class="text-base font-bold"></p>
-                <p id="infra-message" class="mt-1 text-sm leading-relaxed"></p>
+                <!-- 要点だけをチップ表示（長い説明は下の詳細へ） -->
+                <div id="infra-verdict" class="verdict-chips"></div>
                 <details id="infra-airspace-details" class="mt-2 rounded-lg border border-current/20 bg-white/70">
                   <summary class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold">
                     <span><i class="fas fa-layer-group mr-1.5" aria-hidden="true"></i>空域・電力設備・取得元の詳細</span>
                     <i class="fas fa-chevron-down flex-none text-xs opacity-60 transition-transform" aria-hidden="true"></i>
                   </summary>
                   <div class="px-2.5 pb-2.5">
+                    <p id="infra-message" class="text-sm leading-relaxed"></p>
                     <p id="infra-airspace-head" class="border-t border-current pt-2 text-xs font-bold uppercase tracking-wide opacity-80">空域（法令上の特定飛行）</p>
                     <p id="infra-legal" class="mt-1 text-sm font-semibold"></p>
                     <p id="infra-category" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold"></p>
@@ -1660,7 +1702,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.4.2</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.4.3</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2733,6 +2775,155 @@ function buildDecisionSummary(input) {
     ai: buildAiComment(aiResult && aiResult.diagnosis)
   };
 }
+/* === 特定飛行チップ（判断サマリー用） ===
+ * 「該当（on）」「要確認（warn/danger）」「判定不能（unknown）」だけを返す。
+ * 「安全」等の断定は行わない（0件・該当なしはそのまま表記する）。
+ * DOM・localStorage に触らない純粋関数（単体テスト対象）。 */
+
+/** 特定飛行キー → サマリー用の短いラベル（uiLabel の長文を避ける） */
+var VERDICT_FLAG_LABELS = {
+  did: 'DID',
+  airport: '空港周辺',
+  altitude150m: '150m以上',
+  emergency: '緊急用務',
+  night: '夜間',
+  bovlos: '目視外',
+  within30m: '30m未満',
+  event: 'イベント',
+  hazmat: '危険物',
+  drop: '物件投下'
+};
+
+/** チップの並び順（該当 → 危険 → 要確認 → 判定不能） */
+var VERDICT_TONE_ORDER = { on: 0, danger: 1, warn: 2, unknown: 3, info: 4 };
+
+/**
+ * 特定飛行の該当／要確認チップを組み立てる。
+ *
+ * @param {Object} input
+ * @param {Array<Object>} input.defs 特定飛行の定義（key / label / uiLabel）
+ * @param {Array<string>} input.flags 選択中の特定飛行（ラベル配列）
+ * @param {Object|null} input.infraResult /api/check-infrastructure の応答
+ * @param {Object|null} input.envResult fetchEnvironment() の応答
+ * @param {boolean} input.within30mChecked 「30m未満」がチェック済みか
+ * @param {number} [input.limit] 表示する最大件数（既定 5）
+ * @return {{items: Array<Object>, checkedCount: number, reviewCount: number, moreCount: number}}
+ */
+function buildSpecificChips(input) {
+  var opts = input || {};
+  var defs = Array.isArray(opts.defs) ? opts.defs : [];
+  var limit = Number(opts.limit) > 0 ? Math.floor(Number(opts.limit)) : 5;
+  var within30mChecked = opts.within30mChecked === true;
+  var infraResult = opts.infraResult || null;
+  var envResult = opts.envResult || null;
+  var flags = Array.isArray(opts.flags) ? opts.flags : [];
+
+  // ラベル → 定義キー（未知のラベルは無視する）
+  var keys = [];
+  flags.forEach(function (value) {
+    if (!value || value === '非特定飛行') return;
+    for (var i = 0; i < defs.length; i++) {
+      var def = defs[i];
+      if (def && (def.label === value || def.key === value || def.uiLabel === value)) {
+        if (keys.indexOf(def.key) === -1) keys.push(def.key);
+        return;
+      }
+    }
+  });
+
+  var items = [];
+  keys.forEach(function (key) {
+    var def = null;
+    for (var i = 0; i < defs.length; i++) {
+      if (defs[i] && defs[i].key === key) { def = defs[i]; break; }
+    }
+    items.push({
+      kind: 'flag',
+      key: key,
+      short: VERDICT_FLAG_LABELS[key] || (def ? String(def.label || key) : key),
+      tone: 'on',
+      jump: 'flag:' + key
+    });
+  });
+
+  var add = function (item) { items.push(item); };
+
+  if (infraResult) {
+    var supportsAirspace = Array.isArray(infraResult.legal_flags);
+    var legalCount = supportsAirspace ? infraResult.legal_flags.length : 0;
+    // 空域の「該当なし／判定不能」はサマリーの空域チップ（#summary-airspace）が示すため、
+    // ここでは行動につながる「特定飛行n件」だけを足す（二重表示を避ける）。
+    if (legalCount > 0) {
+      add({ kind: 'infra', key: 'airspace', short: '空域 特定飛行' + legalCount + '件', tone: 'warn', jump: 'infra:airspace' });
+    }
+
+    if (infraResult.is_did === true && keys.indexOf('did') === -1) {
+      add({ kind: 'infra', key: 'did', short: 'DID 要確認', tone: 'warn', jump: 'flag:did' });
+    }
+
+    var building = summarizeBuildingProximity(infraResult, within30mChecked);
+    if (building.level === 'unknown') {
+      add({ kind: 'infra', key: 'building', short: '建物 判定不能', tone: 'unknown', jump: 'infra:building' });
+    } else if (building.count > 0 && !within30mChecked) {
+      add({ kind: 'infra', key: 'building', short: '建物 30m内' + building.count + '件', tone: 'warn', jump: 'infra:building' });
+    }
+
+    var powerLevel = infraResult.power_risk_level || '';
+    if (infraResult.power_risk_detected === true || powerLevel === 'high') {
+      add({ kind: 'infra', key: 'power', short: '電力 検知', tone: 'danger', jump: 'infra:power' });
+    } else if (powerLevel === 'medium') {
+      add({ kind: 'infra', key: 'power', short: '電力 周辺', tone: 'warn', jump: 'infra:power' });
+    } else if (infraResult.power_unknown === true || infraResult.nearby_unknown === true) {
+      add({ kind: 'infra', key: 'power', short: '電力 判定不能', tone: 'unknown', jump: 'infra:power' });
+    }
+  } else if (envResult) {
+    var envDid = envResult.regulations ? envResult.regulations.isDID : null;
+    if (envDid === true && keys.indexOf('did') === -1) {
+      add({ kind: 'env', key: 'did', short: 'DID 要確認', tone: 'warn', jump: 'flag:did' });
+    }
+  }
+
+  if (envResult) {
+    var weather = envResult.weather || {};
+    var weatherStatus = String(weather.safetyStatus || 'UNKNOWN');
+    if (weather.unavailable === true || weatherStatus === 'UNKNOWN') {
+      add({ kind: 'env', key: 'weather', short: '天候 判定不可', tone: 'unknown', jump: 'env' });
+    } else if (weatherStatus === 'DANGER') {
+      add({ kind: 'env', key: 'weather', short: '天候 危険', tone: 'danger', jump: 'env' });
+    } else if (weatherStatus === 'CAUTION') {
+      add({ kind: 'env', key: 'weather', short: '天候 注意', tone: 'warn', jump: 'env' });
+    }
+
+    var sun = summarizeSunTimes(envResult.sun_times);
+    if (sun && sun.isNight && keys.indexOf('night') === -1) {
+      add({ kind: 'env', key: 'night', short: '夜間', tone: 'danger', jump: 'flag:night' });
+    } else if (sun && sun.twilight && keys.indexOf('night') === -1) {
+      add({ kind: 'env', key: 'twilight', short: '薄明 注意', tone: 'warn', jump: 'flag:night' });
+    }
+  }
+
+  var sorted = items.slice().sort(function (a, b) {
+    var oa = VERDICT_TONE_ORDER[a.tone];
+    var ob = VERDICT_TONE_ORDER[b.tone];
+    if (oa === undefined) oa = 9;
+    if (ob === undefined) ob = 9;
+    return oa - ob;
+  });
+
+  var visible = sorted.slice(0, limit);
+  var reviewCount = 0;
+  sorted.forEach(function (item) {
+    if (item.tone === 'danger' || item.tone === 'warn' || item.tone === 'unknown') reviewCount++;
+  });
+
+  return {
+    items: visible,
+    checkedCount: keys.length,
+    reviewCount: reviewCount,
+    moreCount: Math.max(0, sorted.length - visible.length)
+  };
+}
+
 /* === DLOG_PURE_END === */
 
 
@@ -3367,7 +3558,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.4.2-local',
+    version: '1.4.3-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -6698,9 +6889,226 @@ function renderDecisionSummary() {
   var aiFull = $('#summary-ai-full');
   if (aiFull) aiFull.textContent = ai.full || '';
 
+  // 特定飛行の「該当／要確認」チップ（タップで該当入力へ移動。状態は変えない）
+  renderSummarySpecific_();
+
   renderFlowStatus();
   var p1 = $('#phase1');
   if (p1 && !p1.open) renderPhase1Summary_();
+}
+
+/** チップのトーン別アイコン（Font Awesome 6） */
+var VERDICT_TONE_ICONS = {
+  on: 'fa-circle-check',
+  danger: 'fa-circle-exclamation',
+  warn: 'fa-triangle-exclamation',
+  unknown: 'fa-circle-question',
+  info: 'fa-circle-info'
+};
+
+/**
+ * チップ1個分の HTML を作る。
+ *
+ * jump を渡すとボタン（該当箇所へ移動）、渡さなければ装飾のみの span になる。
+ * 移動は「スクロール＋強調」だけで、チェック状態は変更しない。
+ */
+function verdictChipHtml_(tone, icon, text, jump) {
+  var cls = 'verdict-chip verdict-chip--' + (tone || 'info');
+  var iconHtml = '<i class="fas ' + (icon || VERDICT_TONE_ICONS[tone] || VERDICT_TONE_ICONS.info) +
+    '" aria-hidden="true"></i>';
+  var labelHtml = '<span>' + esc(text) + '</span>';
+  if (!jump) return '<span class="' + cls + '">' + iconHtml + labelHtml + '</span>';
+  return '<button type="button" class="' + cls + '" data-verdict-jump="' + esc(jump) + '"' +
+    ' aria-label="' + esc(text + '（該当する入力を開く）') + '">' + iconHtml + labelHtml + '</button>';
+}
+
+/**
+ * 判断サマリーの「該当／要確認」チップを描画する。
+ *
+ * 特定飛行の選択・空域・周辺インフラ・現場環境から要点だけを拾う。
+ * 何も無ければ行ごと隠す（0件を「安全」とは書かない）。
+ */
+function renderSummarySpecific_() {
+  var host = $('#summary-specific');
+  if (!host) return;
+  var defs = (typeof CATALOG !== 'undefined' && CATALOG && Array.isArray(CATALOG.specificFlagDefs))
+    ? CATALOG.specificFlagDefs
+    : (typeof FALLBACK_FLAG_DEFS !== 'undefined' && Array.isArray(FALLBACK_FLAG_DEFS) ? FALLBACK_FLAG_DEFS : []);
+  var chips = buildSpecificChips({
+    defs: defs,
+    flags: state.entry.flags || [],
+    infraResult: state.entry.infraResult,
+    envResult: state.entry.envResult,
+    within30mChecked: isWithin30mChecked_()
+  });
+  if (!chips.items.length) {
+    host.innerHTML = '';
+    host.classList.add('hidden');
+    return;
+  }
+  var html = chips.items.map(function (item) {
+    return verdictChipHtml_(item.tone, '', item.short, item.jump);
+  }).join('');
+  if (chips.moreCount > 0) {
+    html += '<span class="verdict-chip verdict-chip--count">ほか' + chips.moreCount + '件</span>';
+  }
+  host.innerHTML = html;
+  host.classList.remove('hidden');
+}
+
+/**
+ * 現場環境カードの要点チップ（天候・風速・海抜・DID・昼夜）。
+ * 長い説明文（safetyLabel / note）は「判定の理由・補足」へ畳む。
+ */
+function renderEnvVerdict_(result) {
+  var host = $('#env-verdict');
+  if (!host) return;
+  var r = result || {};
+  var weather = r.weather || {};
+  var elevation = r.elevation || {};
+  var regulations = r.regulations || {};
+  var status = String(weather.safetyStatus || 'UNKNOWN');
+  var chips = [];
+
+  if (weather.unavailable === true || status === 'UNKNOWN') {
+    chips.push(verdictChipHtml_('unknown', 'fa-circle-question', '天候 判定不可'));
+  } else if (status === 'DANGER') {
+    chips.push(verdictChipHtml_('danger', 'fa-circle-exclamation', '天候 危険'));
+  } else if (status === 'CAUTION') {
+    chips.push(verdictChipHtml_('warn', 'fa-triangle-exclamation', '天候 注意'));
+  } else {
+    chips.push(verdictChipHtml_('on', 'fa-circle-check', '天候 良好'));
+  }
+
+  if (weather.unavailable !== true &&
+      weather.windSpeed !== null && weather.windSpeed !== undefined) {
+    var gustText = (weather.windGust === null || weather.windGust === undefined)
+      ? '' : '（突風' + weather.windGust + '）';
+    chips.push(verdictChipHtml_('info', 'fa-wind', '風速 ' + weather.windSpeed + 'm/s' + gustText));
+  }
+
+  if (elevation.groundElevation !== null && elevation.groundElevation !== undefined) {
+    chips.push(verdictChipHtml_('info', 'fa-mountain-sun', '海抜 ' + elevation.groundElevation + 'm'));
+  }
+
+  if (regulations.isDID === true) {
+    chips.push(verdictChipHtml_('warn', 'fa-building', 'DID内'));
+  } else if (regulations.isDID === false) {
+    chips.push(verdictChipHtml_('on', 'fa-circle-check', 'DID外'));
+  } else {
+    chips.push(verdictChipHtml_('unknown', 'fa-circle-question', 'DID 判定不能'));
+  }
+
+  var sun = summarizeSunTimes(r.sun_times);
+  if (sun && sun.isNight) {
+    chips.push(verdictChipHtml_('danger', 'fa-moon', '夜間'));
+  } else if (sun && sun.twilight) {
+    chips.push(verdictChipHtml_('warn', 'fa-cloud-moon', '薄明'));
+  } else if (sun) {
+    chips.push(verdictChipHtml_('on', 'fa-sun', '日中'));
+  }
+
+  host.innerHTML = chips.join('');
+  host.classList.toggle('hidden', chips.length === 0);
+}
+
+/**
+ * 周辺インフラカードの要点チップ（空域・DID・電力設備・建物30m）。
+ * 「登録0件」はそのまま書き、安全の断定はしない。
+ */
+function renderInfraVerdict_(result) {
+  var host = $('#infra-verdict');
+  if (!host) return;
+  var r = result || {};
+  var supportsAirspace = Array.isArray(r.legal_flags);
+  var legalCount = supportsAirspace ? r.legal_flags.length : 0;
+  var chips = [];
+
+  if (!supportsAirspace) {
+    chips.push(verdictChipHtml_('unknown', 'fa-circle-question', '空域 判定未対応'));
+  } else if (legalCount > 0) {
+    chips.push(verdictChipHtml_('warn', 'fa-triangle-exclamation', '空域 特定飛行' + legalCount + '件'));
+  } else if (r.legal_unknown === true || r.is_did === null || r.is_did === undefined) {
+    chips.push(verdictChipHtml_('unknown', 'fa-circle-question', '空域 判定不能'));
+  } else {
+    chips.push(verdictChipHtml_('on', 'fa-circle-check', '空域 該当なし'));
+  }
+
+  if (r.is_did === true) {
+    chips.push(verdictChipHtml_('warn', 'fa-building', 'DID内'));
+  }
+
+  var powerLevel = r.power_risk_level || '';
+  if (r.power_risk_detected === true || powerLevel === 'high') {
+    chips.push(verdictChipHtml_('danger', 'fa-bolt', '電力 検知'));
+  } else if (powerLevel === 'medium') {
+    chips.push(verdictChipHtml_('warn', 'fa-bolt', '電力 周辺'));
+  } else if (r.power_unknown === true || r.nearby_unknown === true) {
+    chips.push(verdictChipHtml_('unknown', 'fa-bolt', '電力 判定不能'));
+  } else {
+    chips.push(verdictChipHtml_('on', 'fa-plug', '電力 登録0件'));
+  }
+
+  var building = summarizeBuildingProximity(r, isWithin30mChecked_());
+  if (building.level === 'unknown') {
+    chips.push(verdictChipHtml_('unknown', 'fa-circle-question', '建物 判定不能'));
+  } else if (building.count > 0) {
+    chips.push(verdictChipHtml_(
+      building.checked ? 'on' : 'warn',
+      building.checked ? 'fa-circle-check' : 'fa-triangle-exclamation',
+      '建物 30m内' + building.count + '件'
+    ));
+  } else {
+    chips.push(verdictChipHtml_('info', 'fa-building', '建物30m 登録0件'));
+  }
+
+  host.innerHTML = chips.join('');
+  host.classList.toggle('hidden', chips.length === 0);
+}
+
+/**
+ * サマリーのチップから該当箇所へ移動する。
+ *
+ * チェック状態（特定飛行の該当）は変更しない。誤タップで判定が変わらないよう、
+ * 対象のスクロールと一時強調だけを行う。
+ *
+ * @param {string} spec 'flag:<key>' / 'infra:<airspace|building|power>' / 'env'
+ */
+function handleVerdictJump_(spec) {
+  var text = String(spec || '');
+  if (!text) return;
+  var parts = text.split(':');
+  var kind = parts[0];
+  var key = parts[1] || '';
+
+  var target = null;
+  if (kind === 'flag') {
+    var input = document.querySelector('#specific-flags input[data-key="' + key + '"]');
+    if (!input) return;
+    target = (input.closest && input.closest('label')) || input;
+  } else if (kind === 'infra') {
+    if (key === 'building') target = $('#infra-building-warning');
+    else if (key === 'power') target = $('#infra-detail');
+    else target = $('#infra-result');
+  } else {
+    target = $('#env-verdict');
+  }
+  if (!target) return;
+
+  // フェーズ1が閉じていると対象が隠れるため、開いてから移動する（値は変えない）
+  var phase1 = document.getElementById('phase1');
+  if (phase1 && !phase1.open) {
+    setPhaseVisibility_(1);
+    phase1.open = true;
+    syncSummaryCompact_();
+  }
+
+  var details = target.closest ? target.closest('details') : null;
+  if (details && !details.open) details.open = true;
+
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.add('is-verdict-target');
+  setTimeout(function () { target.classList.remove('is-verdict-target'); }, 1600);
 }
 
 /** 実行中のワンタップ確認を無効化し、進捗表示を初期化する */
@@ -7584,6 +7992,18 @@ function resetEnvResult() {
   var sunCard = $('#env-sun-card');
   if (sunCard) sunCard.classList.add('hidden');
 
+  var verdictList = $('#env-verdict');
+  if (verdictList) {
+    verdictList.innerHTML = '';
+    verdictList.classList.add('hidden');
+  }
+
+  var notes = $('#env-notes');
+  if (notes) {
+    notes.open = false;
+    notes.classList.add('hidden');
+  }
+
   envSetStatus('');
   renderDecisionSummary();
 }
@@ -7689,6 +8109,9 @@ function renderEnvResult(result) {
   if (!box || !result) return;
   state.entry.envResult = result;
   box.classList.remove('hidden');
+
+  // 要点チップ（長い理由文は「判定の理由・補足」へ畳む）
+  renderEnvVerdict_(result);
 
   var weather = result.weather || {};
   var elevation = result.elevation || {};
@@ -7810,6 +8233,17 @@ function renderEnvResult(result) {
     var fetchedHM = timeFromIso_(result.fetchedAt) || nowTimeHM();
     metaEl.textContent = fetchedHM + '取得 / ' +
       (sourceList.length ? sourceList.join('・') : '—');
+  }
+
+  // 理由・補足が空なら折りたたみ自体を隠す（空行を出さない）
+  var notesEl = $('#env-notes');
+  if (notesEl) {
+    var hasNotes = ['#env-safety-label', '#env-did-note', '#env-sun-note'].some(function (sel) {
+      var el = $(sel);
+      return !!(el && el.textContent.trim());
+    });
+    notesEl.classList.toggle('hidden', !hasNotes);
+    if (!hasNotes) notesEl.open = false;
   }
 
   // 座標が揃っていれば周辺マップも更新する（AI 診断のキャプチャ対象）。
@@ -7941,6 +8375,12 @@ function clearInfraResultDisplay() {
     var el = $(sel);
     if (el) el.textContent = '';
   });
+
+  var infraVerdict = $('#infra-verdict');
+  if (infraVerdict) {
+    infraVerdict.innerHTML = '';
+    infraVerdict.classList.add('hidden');
+  }
 
   var buildingBox = $('#infra-building-warning');
   if (buildingBox) buildingBox.classList.add('hidden');
@@ -8208,6 +8648,9 @@ function renderInfraResult(result) {
     groundEl.className = 'mt-1 text-sm leading-relaxed ' + (tone === 'slate'
       ? 'text-slate-700' : 'text-amber-900');
   }
+
+  // 要点だけをチップ表示（長い message は「詳細」内へ移動済み）
+  renderInfraVerdict_(result);
 
   renderInfraBuildingWarning();
 
@@ -9770,6 +10213,8 @@ function handleFlagChange(ev) {
   if (value === '非特定飛行') {
     renderSpecificFlags();
     renderInfraBuildingWarning();
+    renderSummarySpecific_();
+    if (state.entry.infraResult) renderInfraVerdict_(state.entry.infraResult);
     return;
   }
 
@@ -9777,6 +10222,9 @@ function handleFlagChange(ev) {
   renderSpecificStatus();
   renderCategoryCard();
   renderInfraBuildingWarning();
+  // サマリーのチップと建物チップはチェック状態に追従させる（チェック自体は変えない）
+  renderSummarySpecific_();
+  if (state.entry.infraResult) renderInfraVerdict_(state.entry.infraResult);
 }
 
 function bindEvents() {
@@ -10135,6 +10583,15 @@ function bindEvents() {
     if (!trigger) return;
     ev.preventDefault();
     openHelp(trigger.getAttribute('data-help'));
+  });
+
+  // 判断サマリーのチップ（該当／要確認）から該当箇所へ移動する。
+  // ここでチェック状態（checked）には一切触れない。
+  document.addEventListener('click', function (ev) {
+    var chip = ev.target && ev.target.closest ? ev.target.closest('[data-verdict-jump]') : null;
+    if (!chip) return;
+    ev.preventDefault();
+    handleVerdictJump_(chip.getAttribute('data-verdict-jump'));
   });
 
   MODAL_IDS.forEach(function (id) {

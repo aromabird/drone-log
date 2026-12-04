@@ -76,7 +76,7 @@ async function main() {
       const summary = document.querySelector('#decision-summary');
       const rect = summary.getBoundingClientRect();
       const detailIds = ['takeoff-manual', 'coords-manual', 'ground-risk-card',
-        'infra-airspace-details', 'ai-full'];
+        'infra-airspace-details', 'ai-full', 'env-notes'];
       return {
         summaryVisible: rect.width > 0 && rect.height > 0 && rect.top < window.innerHeight,
         ctaVisible: (() => {
@@ -148,8 +148,11 @@ async function main() {
       within30mChecked: document.querySelector('#specific-flags input[data-key="within30m"]').checked,
       within30mButtonVisible: !document.querySelector('#btn-enable-within30m').classList.contains('hidden'),
       gpsCalls: window.__gpsCalls || 0,
-      nestedOpen: ['infra-airspace-details', 'ground-risk-card', 'ai-full']
+      nestedOpen: ['infra-airspace-details', 'ground-risk-card', 'ai-full', 'env-notes']
         .filter((id) => document.getElementById(id).open),
+      specificVisible: !document.querySelector('#summary-specific').classList.contains('hidden'),
+      specificChips: Array.from(document.querySelectorAll('#summary-specific [data-verdict-jump]'))
+        .map((el) => el.textContent.trim()),
       buttonDisabled: document.querySelector('#btn-run-all').disabled
     }));
 
@@ -179,6 +182,11 @@ async function main() {
       'サマリー状態が不正です: ' + flow.stateText);
     assert(flow.categoryText !== '', 'カテゴリー表示が空です');
     assert(flow.nestedOpen.length === 0, 'ワンタップ後に詳細が自動で開いています: ' + flow.nestedOpen.join(','));
+    assert(flow.specificVisible, 'ワンタップ後に特定飛行チップが出ていません');
+    assert(flow.specificChips.length >= 1,
+      'ワンタップ後に特定飛行チップがありません: ' + flow.specificChips);
+    assert(flow.specificChips.join(' ').indexOf('安全') === -1,
+      '特定飛行チップが「安全」と断定しています: ' + flow.specificChips);
     assert(flow.within30mChecked === false, '30m未満チェックが自動ONになっています');
     assert(flow.within30mButtonVisible, '30m未満の手動ワンタップ導線が消えています');
     assert(flow.gpsCalls === 1, '初回ワンタップでGPSが1回だけ呼ばれていません: ' + flow.gpsCalls);
