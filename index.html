@@ -963,7 +963,7 @@
         <div class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-teal-200 no-print">
           <p class="flex items-start gap-1.5 text-xs font-semibold leading-relaxed text-slate-600">
             <i class="fas fa-hourglass-half mt-0.5 text-teal-700" aria-hidden="true"></i>
-            <span>保存すると「飛行待機」になります。着陸後はフェーズ3から再開してください。</span>
+            <span>保存すると「飛行待機」になります。着陸後はフェーズ3から再開してください。飛ばさない場合は日誌タブから「中止にする」で記録できます。</span>
           </p>
           <p id="preflight-status" class="action-meta" role="status" aria-live="polite"></p>
         </div>
@@ -1139,7 +1139,7 @@
           <h2 class="text-lg font-bold text-slate-900">絞り込み</h2>
           <button type="button" id="btn-log-reset" class="py-1 text-sm font-semibold text-slate-500 underline">条件をクリア</button>
         </div>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <div class="field">
             <label for="log-filter-from" class="block text-sm font-semibold text-slate-500"><i class="fas fa-calendar-day fa-fw mr-1.5 text-slate-400" aria-hidden="true"></i>開始日</label>
             <input id="log-filter-from" type="date" class="w-full rounded-lg border border-slate-300 px-2.5 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
@@ -1151,6 +1151,15 @@
           <div class="field">
             <label for="log-filter-drone" class="block text-sm font-semibold text-slate-500"><i class="fas fa-helicopter fa-fw mr-1.5 text-slate-400" aria-hidden="true"></i>機体</label>
             <select id="log-filter-drone" class="w-full rounded-lg border border-slate-300 px-2.5 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></select>
+          </div>
+          <div class="field">
+            <label for="log-filter-status" class="block text-sm font-semibold text-slate-500"><i class="fas fa-circle-half-stroke fa-fw mr-1.5 text-slate-400" aria-hidden="true"></i>状態</label>
+            <select id="log-filter-status" class="w-full rounded-lg border border-slate-300 px-2.5 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+              <option value="">すべて</option>
+              <option value="completed">完了</option>
+              <option value="pre_flight_ready">飛行待機</option>
+              <option value="cancelled">中止</option>
+            </select>
           </div>
           <div class="field">
             <label for="log-filter-q" class="block text-sm font-semibold text-slate-500"><i class="fas fa-magnifying-glass fa-fw mr-1.5 text-slate-400" aria-hidden="true"></i>キーワード</label>
@@ -1702,7 +1711,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.4.3</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.5.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -1972,7 +1981,9 @@
         <summary><i class="fas fa-floppy-disk text-slate-600" aria-hidden="true"></i>保存・再開</summary>
         <div>
           STEP 2 で「飛行前点検を保存」すると<b>飛行待機（pre_flight_ready）</b>として保存され、着陸後に再開できます。
-          STEP 3 の「保存する（完了）」で日誌と前後2件の点検を保存します。入力中の内容は端末内に下書き保存されます。
+          STEP 3 の「保存する（完了）」で日誌と前後2件の点検を保存します。入力中の内容は端末内に下書き保存されます。<br>
+          飛ばさなかった場合は、日誌タブでその記録の「中止にする」を押し、理由（天候・機体トラブルなど）とメモを残せます。
+          中止した記録は<b>中止（cancelled）</b>として残り、様式1〜3の集計・CSV・Excel には含まれません（「中止を取り消す」で飛行待機へ戻せます）。
         </div>
       </details>
     </div>
@@ -1982,6 +1993,45 @@
         詳しいヘルプを開く
       </button>
     </div>
+  </div>
+</div>
+
+<!-- 飛行待機ログの中止ダイアログ（理由選択＋任意メモを1画面で完結） -->
+<div id="modal-abort" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="abort-modal-title">
+  <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-xl">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <h3 id="abort-modal-title" class="text-lg font-bold text-slate-900">飛行を中止にする</h3>
+      <button type="button" data-close="modal-abort" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+    </div>
+    <form id="abort-form" class="space-y-3 p-4" novalidate>
+      <input type="hidden" id="abort-flight-id">
+      <div class="rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-700">
+        <p class="font-bold text-slate-900" id="abort-target"></p>
+        <p class="mt-0.5 text-slate-500" id="abort-target-place"></p>
+      </div>
+      <p class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-800">
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>DIPSで通報済みの場合は、そちらの取消も必要です。
+      </p>
+      <fieldset class="field">
+        <legend class="block text-sm font-semibold text-slate-600"><i class="fas fa-circle-exclamation fa-fw mr-1.5 text-rose-600" aria-hidden="true"></i>中止理由 <span class="text-rose-500">*</span></legend>
+        <div id="abort-reasons" class="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"></div>
+        <p class="err" data-error="abort-reason"></p>
+      </fieldset>
+      <div class="field">
+        <label for="abort-memo" class="block text-sm font-semibold text-slate-600"><i class="fas fa-pen fa-fw mr-1.5 text-slate-500" aria-hidden="true"></i>メモ（任意）</label>
+        <textarea id="abort-memo" rows="3" maxlength="200" placeholder="中止の経緯・関係者への連絡など" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></textarea>
+        <p class="err" data-error="abort-memo"></p>
+      </div>
+      <p class="text-xs leading-relaxed text-slate-500">
+        中止日時は自動で記録します。中止後も飛行日・場所・飛行前点検の記録は残り、「中止を取り消す」で飛行待機へ戻せます。
+      </p>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <button type="button" data-close="modal-abort" class="action-btn action-btn--stamp min-h-[48px] w-full">やめる</button>
+        <button type="submit" id="btn-abort-confirm" class="action-btn action-btn--save min-h-[48px] w-full" data-busy-label="保存中…">中止にする</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2262,19 +2312,69 @@ var ENV_STATUS_BADGE = {
 /* === DLOG_PURE_START === */
 /* 画面に依存しない純粋ロジック。tests/core.test.mjs がこの範囲だけを抽出して検証する。
    ここへ DOM 参照・localStorage 参照を持ち込まないこと。 */
-var FLIGHT_STATUS = { PRE_FLIGHT_READY: 'pre_flight_ready', COMPLETED: 'completed' };
+var FLIGHT_STATUS = {
+  PRE_FLIGHT_READY: 'pre_flight_ready',
+  COMPLETED: 'completed',
+  CANCELLED: 'cancelled'
+};
 var INSPECTION_TYPES = { PRE: '飛行前', POST: '飛行後' };
+
+/** 中止理由の選択肢。並び順は中止ダイアログのラジオと一致させる。 */
+var ABORT_REASONS = ['天候・風速', '機体トラブル', '現地状況', '体調', 'その他'];
+/** 中止メモの上限文字数（BFF の memo 上限とは独立） */
+var ABORT_MEMO_MAX = 200;
 
 /** status 未設定（旧データ）は completed として扱う */
 function normalizeFlightStatus(value) {
-  return value === FLIGHT_STATUS.PRE_FLIGHT_READY
-    ? FLIGHT_STATUS.PRE_FLIGHT_READY
-    : FLIGHT_STATUS.COMPLETED;
+  if (value === FLIGHT_STATUS.PRE_FLIGHT_READY) return FLIGHT_STATUS.PRE_FLIGHT_READY;
+  if (value === FLIGHT_STATUS.CANCELLED) return FLIGHT_STATUS.CANCELLED;
+  return FLIGHT_STATUS.COMPLETED;
 }
 
 /** フライト待機（pre_flight_ready）か */
 function isPreFlightReady(record) {
   return normalizeFlightStatus(record && record.status) === FLIGHT_STATUS.PRE_FLIGHT_READY;
+}
+
+/** 中止（cancelled）か */
+function isCancelled(record) {
+  return normalizeFlightStatus(record && record.status) === FLIGHT_STATUS.CANCELLED;
+}
+
+/** 完了（completed）か。status 未設定の旧データも完了として扱う（後方互換）。 */
+function isCompletedFlight(record) {
+  return normalizeFlightStatus(record && record.status) === FLIGHT_STATUS.COMPLETED;
+}
+
+/** 一覧の並び順の優先度（小さいほど上）: 飛行待機 → 中止 → 完了 */
+function flightStatusRank(record) {
+  var status = normalizeFlightStatus(record && record.status);
+  if (status === FLIGHT_STATUS.PRE_FLIGHT_READY) return 0;
+  if (status === FLIGHT_STATUS.CANCELLED) return 1;
+  return 2;
+}
+
+/**
+ * 中止理由・メモ・中止日時を正規化する（保存前の検証も兼ねる）。
+ * @param {Object} input {reason, memo, at}
+ * @return {Object} {reason, memo, at, error} error が空なら妥当
+ */
+function normalizeAbortInfo(input) {
+  var source = input || {};
+  var reason = String(source.reason || '').trim();
+  if (ABORT_REASONS.indexOf(reason) === -1) {
+    return { reason: '', memo: '', at: '', error: '中止理由を選択してください。' };
+  }
+  var memo = String(source.memo || '').trim();
+  if (memo.length > ABORT_MEMO_MAX) {
+    return {
+      reason: reason,
+      memo: memo.slice(0, ABORT_MEMO_MAX),
+      at: '',
+      error: 'メモは' + ABORT_MEMO_MAX + '文字以内で入力してください。'
+    };
+  }
+  return { reason: reason, memo: memo, at: String(source.at || '').trim(), error: '' };
 }
 
 /** ISO / 'YYYY-MM-DD HH:MM:SS' / HH:MM から HH:MM を取り出す（純粋関数） */
@@ -2941,7 +3041,7 @@ var state = {
     version: ''
   },
   log: { items: [], total: 0, hasMore: false, loading: false },
-  filters: { from: '', to: '', droneId: '', q: '' },
+  filters: { from: '', to: '', droneId: '', status: '', q: '' },
   entry: {
     type: '飛行前', preItems: {}, postItems: {}, durationTouched: false, saving: false,
     savingPreflight: false,
@@ -3357,6 +3457,8 @@ function mockDecorate(db) {
   var last = {};
 
   db.flights.forEach(function (f) {
+    // 中止（cancelled）と飛行待機は飛行時間の集計に含めない
+    if (!isCompletedFlight(f)) return;
     totals[f.droneId] = (totals[f.droneId] || 0) + Number(f.durationMin || 0);
   });
 
@@ -3367,6 +3469,7 @@ function mockDecorate(db) {
 
   Object.keys(last).forEach(function (id) { since[id] = 0; });
   db.flights.forEach(function (f) {
+    if (!isCompletedFlight(f)) return;
     if (last[f.droneId] && f.date > last[f.droneId]) {
       since[f.droneId] = (since[f.droneId] || 0) + Number(f.durationMin || 0);
     }
@@ -3465,6 +3568,11 @@ function mockFlightItems(db, filter) {
       createdAt: row.createdAt || '',
       status: normalizeFlightStatus(row.status),
       isPreFlightReady: isPreFlightReady(row),
+      isCancelled: isCancelled(row),
+      isCompleted: isCompletedFlight(row),
+      abortReason: row.abortReason || '',
+      abortMemo: row.abortMemo || '',
+      abortedAt: row.abortedAt || '',
       preflightSavedAt: row.preflightSavedAt || '',
       preflightSummary: row.preflightSummary || null,
       completedAt: row.completedAt || '',
@@ -3479,6 +3587,7 @@ function mockFlightItems(db, filter) {
     if (f.to && i.date > f.to) return false;
     if (f.droneId && i.droneId !== f.droneId) return false;
     if (f.pilotId && i.pilotId !== f.pilotId) return false;
+    if (f.status && i.status !== normalizeFlightStatus(f.status)) return false;
     if (q) {
       var hay = [i.flightId, i.droneName, i.registrationNo, i.pilotName, i.takeoffPlace,
         i.landingPlace, i.purpose, i.specificFlags.join(' '), i.safetyEvent]
@@ -3489,8 +3598,11 @@ function mockFlightItems(db, filter) {
   });
 
   items.sort(function (a, b) {
-    // 飛行待機（pre_flight_ready）は日誌の先頭に出して再開しやすくする
-    if (a.isPreFlightReady !== b.isPreFlightReady) return a.isPreFlightReady ? -1 : 1;
+    // 未完了を上に: 飛行待機（pre_flight_ready）→ 中止（cancelled）→ 完了。
+    // 同グループ内は日付の新しい順。
+    var ra = flightStatusRank(a);
+    var rb = flightStatusRank(b);
+    if (ra !== rb) return ra - rb;
     var ka = a.date + ' ' + (a.takeoffTime || '') + ' ' + a.flightId;
     var kb = b.date + ' ' + (b.takeoffTime || '') + ' ' + b.flightId;
     if (ka === kb) return 0;
@@ -3547,7 +3659,7 @@ function mockBootstrap(db) {
   var drones = mockDecorate(db);
   var all = mockFlightItems(db, {});
   var pendingFlights = all.filter(function (f) { return f.isPreFlightReady; });
-  var completed = all.filter(function (f) { return !f.isPreFlightReady; });
+  var completed = all.filter(function (f) { return f.isCompleted; });
   var month = todayISO().slice(0, 7);
   var monthFlights = completed.filter(function (f) { return f.yearMonth === month; });
   var totalMinutes = completed.reduce(function (s, f) { return s + f.durationMin; }, 0);
@@ -3558,7 +3670,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.4.3-local',
+    version: '1.5.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -3618,7 +3730,10 @@ function mockCsvName(prefix, from, to) {
 
 function mockBuildDipsCsv(db, options) {
   var o = options || {};
-  var allAsc = mockFlightItems(db, {}).slice().reverse();
+  // 中止（cancelled）は様式1（飛行日誌）の出力対象外。記録自体は端末に残す。
+  var allAsc = mockFlightItems(db, {}).filter(function (f) {
+    return !f.isCancelled;
+  }).slice().reverse();
   var cumulative = {};
   var running = {};
   allAsc.forEach(function (f) {
@@ -3626,7 +3741,9 @@ function mockBuildDipsCsv(db, options) {
     cumulative[f.flightId] = running[f.droneId];
   });
 
-  var flights = mockFlightItems(db, o).slice().reverse();
+  var flights = mockFlightItems(db, o).filter(function (f) {
+    return !f.isCancelled;
+  }).slice().reverse();
   var headers = ['飛行年月日', '操縦者氏名', '技能証明書番号', '機体登録記号', '機種名（種類及び型式）',
     '製造番号', '飛行目的', '飛行概要（特定飛行区分）', '離陸場所', '着陸場所', '離陸時刻', '着陸時刻',
     '飛行時間(分)', '総飛行時間(分)', '飛行の安全に影響のあった事項', '緯度', '経度', '飛行ID（管理用）'];
@@ -3658,7 +3775,14 @@ function mockBuildDipsCsv(db, options) {
 
 function mockBuildInspectionCsv(db, options) {
   var o = options || {};
-  var rowsData = mockGetInspections(db, o).items.slice().reverse();
+  // 中止した飛行に紐づく点検は様式2・3の対象外（記録自体は端末に残す）
+  var cancelledFlightIds = {};
+  db.flights.forEach(function (f) {
+    if (isCancelled(f)) cancelledFlightIds[f.flightId] = true;
+  });
+  var rowsData = mockGetInspections(db, o).items.filter(function (i) {
+    return !(i.flightId && cancelledFlightIds[i.flightId]);
+  }).slice().reverse();
   var headers = ['点検ID', '点検種別', '点検実施日', '機体登録記号', '機種名（種類及び型式）',
     '実施者', '点検結果', '飛行ID', '備考'].concat(ITEM_NAMES.map(function (n) { return '点検項目:' + n; }));
 
@@ -3794,6 +3918,9 @@ function mockSaveFlight(payload) {
     : null;
   if (flightId && !existing) {
     throw new Error('更新対象の飛行記録が見つかりません: ' + flightId);
+  }
+  if (existing && isCancelled(existing)) {
+    throw new Error('中止した記録は完了保存できません。中止を取り消してから再開してください。');
   }
 
   var safety = f.safetyEvent || {};
@@ -3982,12 +4109,82 @@ function mockSaveInspectionRecord(payload) {
   };
 }
 
+/* ===== 中止（cancelled）・中止の取り消し ===== */
+
+/**
+ * 飛行待機（pre_flight_ready）の記録を中止（cancelled）にする。
+ * 飛行日・離着陸場所・飛行前点検は保持し、status と中止情報だけを更新する。
+ *
+ * @param {Object} payload {flightId, reason, memo}
+ * @return {Object} 更新結果
+ */
+function mockCancelFlight(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '');
+  var info = normalizeAbortInfo({ reason: p.reason, memo: p.memo, at: mockNow() });
+  if (info.error) throw new Error(info.error);
+
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) throw new Error('中止する飛行記録が見つかりません: ' + flightId);
+  if (!isPreFlightReady(target)) throw new Error('飛行待機の記録だけ中止できます。');
+
+  target.status = FLIGHT_STATUS.CANCELLED;
+  target.abortReason = info.reason;
+  target.abortMemo = info.memo;
+  target.abortedAt = info.at || mockNow();
+  target.updatedAt = mockNow();
+  mockSave(db);
+
+  return {
+    ok: true,
+    flightId: target.flightId,
+    status: target.status,
+    abortReason: target.abortReason,
+    abortMemo: target.abortMemo,
+    abortedAt: target.abortedAt,
+    message: '飛行記録を中止にしました（' + target.flightId + '）。'
+  };
+}
+
+/**
+ * 中止（cancelled）を取り消して飛行待機（pre_flight_ready）へ戻す。
+ * 中止理由・メモ・中止日時は削除せず保持する（再中止時に上書きされる）。
+ *
+ * @param {Object} payload {flightId}
+ * @return {Object} 更新結果
+ */
+function mockRestoreFlight(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '');
+
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) throw new Error('取り消す飛行記録が見つかりません: ' + flightId);
+  if (!isCancelled(target)) throw new Error('中止の記録だけ取り消せます。');
+
+  target.status = FLIGHT_STATUS.PRE_FLIGHT_READY;
+  target.updatedAt = mockNow();
+  mockSave(db);
+
+  return {
+    ok: true,
+    flightId: target.flightId,
+    status: target.status,
+    abortReason: target.abortReason || '',
+    abortedAt: target.abortedAt || '',
+    message: '中止を取り消しました（' + target.flightId + '）。飛行待機に戻しています。'
+  };
+}
+
 /* ===== ローカルストアのディスパッチャ ===== */
 
 var MOCK = {
   getBootstrapData: function () { return mockBootstrap(mockLoad()); },
   getFlights: function (filter) { return mockGetFlights(mockLoad(), filter); },
   saveFlightRecord: function (payload) { return mockSaveFlight(payload); },
+  cancelFlight: function (payload) { return mockCancelFlight(payload); },
+  restoreFlight: function (payload) { return mockRestoreFlight(payload); },
   saveInspection: function (payload) { return mockSaveInspectionRecord(payload); },
   saveDrone: function (payload) { return mockSaveDrone(payload); },
   savePilot: function (payload) { return mockSavePilot(payload); },
@@ -4814,7 +5011,7 @@ function loadBootstrap(opts) {
 
 function hasActiveFilters() {
   var f = state.filters;
-  return !!(f.from || f.to || f.droneId || f.q);
+  return !!(f.from || f.to || f.droneId || f.status || f.q);
 }
 
 function readFilters() {
@@ -4822,6 +5019,7 @@ function readFilters() {
     from: $('#log-filter-from').value || '',
     to: $('#log-filter-to').value || '',
     droneId: $('#log-filter-drone').value || '',
+    status: $('#log-filter-status').value || '',
     q: $('#log-filter-q').value.trim()
   };
   return state.filters;
@@ -5602,6 +5800,131 @@ function renderResumeBanner() {
   if (btn) btn.setAttribute('data-resume-flight-id', latest.flightId || '');
 }
 
+/* =========================================================================
+ * 中止（cancelled）: ダイアログ・中止の取り消し
+ * ========================================================================= */
+
+/** 中止理由のラジオを描画する（選択肢は ABORT_REASONS と一致させる） */
+function renderAbortReasons_() {
+  var host = $('#abort-reasons');
+  if (!host) return;
+  host.innerHTML = ABORT_REASONS.map(function (reason, index) {
+    var id = 'abort-reason-' + index;
+    return '<label for="' + id + '" class="flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-semibold text-slate-700">' +
+      '<input id="' + id + '" type="radio" name="abort-reason" value="' + esc(reason) + '" class="h-4 w-4 accent-rose-600">' +
+      esc(reason) + '</label>';
+  }).join('');
+}
+
+/**
+ * 中止ダイアログを開く（対象レコードの飛行日・飛行場所を表示する）。
+ * @param {string} flightId 対象の flightId
+ */
+function openAbortModal(flightId) {
+  var pool = (state.data.pendingFlights || []).concat(state.data.flights || [])
+    .concat(state.log.items || []);
+  var f = pool.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!f) {
+    toast('中止にするログが見つかりませんでした。', 'warn');
+    return;
+  }
+  if (!f.isPreFlightReady) {
+    toast('飛行待機の記録だけ中止できます。', 'warn');
+    return;
+  }
+
+  renderAbortReasons_();
+  clearErrors($('#abort-form'));
+  $('#abort-flight-id').value = f.flightId;
+  $('#abort-target').textContent = fmtDateJP(f.date) + ' ・ ' + (f.flightId || '');
+  $('#abort-target-place').textContent = f.takeoffPlace || '（離陸場所の記録なし）';
+  $('#abort-memo').value = '';
+  openModal('modal-abort');
+
+  setTimeout(function () {
+    var first = $('input[name="abort-reason"]');
+    if (first) first.focus();
+  }, 60);
+}
+
+/** 中止ダイアログの送信（pre_flight_ready → cancelled） */
+function handleAbortSubmit(ev) {
+  if (ev) ev.preventDefault();
+
+  var form = $('#abort-form');
+  clearErrors(form);
+
+  var flightId = $('#abort-flight-id').value;
+  var picked = $('input[name="abort-reason"]:checked');
+  var info = normalizeAbortInfo({
+    reason: picked ? picked.value : '',
+    memo: $('#abort-memo').value
+  });
+  if (info.error) {
+    showErrors({ 'abort-reason': info.error }, form);
+    return;
+  }
+
+  var btn = $('#btn-abort-confirm');
+  setSaveBusy(btn, true, '保存中…');
+
+  callLocal('cancelFlight', {
+    flightId: flightId,
+    reason: info.reason,
+    memo: info.memo
+  }).then(function (res) {
+    closeModal('modal-abort');
+
+    // 再開中の記録を中止した場合は、入力内容を保持したまま「新規入力」として扱う
+    var detached = false;
+    if (state.entry.resumeFlightId === flightId) {
+      state.entry.resumeFlightId = '';
+      state.entry.preflightSavedAt = '';
+      detached = true;
+      try {
+        var draft = parseDraft(lsGet(LS.DRAFT));
+        if (draft && draft.resumeFlightId === flightId) {
+          draft.resumeFlightId = '';
+          lsSet(LS.DRAFT, serializeDraft(draft));
+        }
+      } catch (err) {
+        /* 下書きが壊れていても中止自体は成立させる */
+      }
+    }
+
+    toast(detached
+      ? '再開中の記録を中止しました。フォームは新しい記録として扱います。'
+      : (res.message || '中止にしました。'), detached ? 'warn' : 'success');
+    return refreshAfterSave_();
+  }).catch(function (err) {
+    toast(err.message || '中止に失敗しました。', 'error');
+  }).then(function () {
+    setSaveBusy(btn, false);
+  });
+}
+
+/** 中止（cancelled）を取り消して飛行待機（pre_flight_ready）へ戻す */
+function restoreFlightRecord(flightId) {
+  var pool = (state.data.flights || []).concat(state.log.items || []);
+  var f = pool.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!f || !f.isCancelled) {
+    toast('中止の記録が見つかりませんでした。', 'warn');
+    return;
+  }
+  var ok = window.confirm(
+    '中止を取り消して「飛行待機」に戻しますか？\n' +
+    '（中止理由・メモ・中止日時は記録として残ります）'
+  );
+  if (!ok) return;
+
+  callLocal('restoreFlight', { flightId: flightId }).then(function (res) {
+    toast(res.message || '中止を取り消しました。', 'success');
+    return refreshAfterSave_();
+  }).catch(function (err) {
+    toast(err.message || '中止の取り消しに失敗しました。', 'error');
+  });
+}
+
 /** 飛行前点検の途中保存（status: pre_flight_ready）のハンドラ */
 function handleSavePreflight(ev) {
   if (ev) ev.preventDefault();
@@ -5780,6 +6103,11 @@ function showDraftBanner(draft) {
 
 /** 下書きを削除する */
 function clearDraft() {
+  // 予約済みのデバウンス保存がクリア後に走ると下書きが復活するため、必ず解除する
+  if (state.entry.draftTimer) {
+    clearTimeout(state.entry.draftTimer);
+    state.entry.draftTimer = null;
+  }
   try {
     window.localStorage.removeItem(LS.DRAFT);
   } catch (err) {
@@ -5898,6 +6226,13 @@ function flightCard(f) {
   if (f.isPreFlightReady) {
     chips += '<span class="rounded-full bg-blue-100 px-2 py-0.5 text-sm font-bold text-blue-800">⏳ 飛行待機</span>';
   }
+  if (f.isCancelled) {
+    chips += '<span class="rounded-full bg-slate-200 px-2 py-0.5 text-sm font-bold text-slate-700">中止</span>';
+    if (f.abortReason) {
+      chips += '<span class="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">' +
+        esc(f.abortReason) + '</span>';
+    }
+  }
   if (f.hasSafetyEvent) {
     chips += '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-700">安全影響あり</span>';
   }
@@ -5920,10 +6255,18 @@ function flightCard(f) {
       '</div>';
   }).join('');
 
-  var resumeButton = f.isPreFlightReady
-    ? '<button type="button" data-resume-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--resume mt-2 w-full">' +
-      '<i class="fas fa-rotate-right" aria-hidden="true"></i>再開して完了する</button>'
-    : '';
+  var actionButtons = '';
+  if (f.isPreFlightReady) {
+    actionButtons = '<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">' +
+      '<button type="button" data-resume-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--resume w-full">' +
+      '<i class="fas fa-rotate-right" aria-hidden="true"></i>再開して完了する</button>' +
+      '<button type="button" data-abort-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp w-full">' +
+      '<i class="fas fa-ban" aria-hidden="true"></i>中止にする</button>' +
+      '</div>';
+  } else if (f.isCancelled) {
+    actionButtons = '<button type="button" data-restore-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp mt-2 w-full">' +
+      '<i class="fas fa-rotate-left" aria-hidden="true"></i>中止を取り消す</button>';
+  }
 
   var hasCoords = f.lat !== null && f.lat !== undefined && f.lng !== null && f.lng !== undefined;
   var mapLink = hasCoords
@@ -5943,17 +6286,24 @@ function flightCard(f) {
     '</div>' +
     '<div class="shrink-0 text-right">' +
     '<p class="num text-lg font-bold text-slate-900">' +
-    (f.isPreFlightReady ? '—' : esc(f.durationLabel || fmtMin(f.durationMin))) + '</p>' +
+    ((f.isPreFlightReady || f.isCancelled) ? '—' : esc(f.durationLabel || fmtMin(f.durationMin))) + '</p>' +
     '<p class="num text-sm text-slate-500">' +
-    (f.isPreFlightReady ? '未実施' : esc(f.takeoffTime) + ' - ' + esc(f.landingTime)) + '</p>' +
+    (f.isCancelled ? '中止'
+      : f.isPreFlightReady ? '未実施'
+        : esc(f.takeoffTime) + ' - ' + esc(f.landingTime)) + '</p>' +
     '</div></div>' +
     '<div class="mt-2 flex flex-wrap items-center gap-1">' + chips + '</div>' +
-    resumeButton +
+    actionButtons +
     '<details class="mt-2">' +
     '<summary class="text-sm font-semibold text-brand-600">詳細・点検記録を見る</summary>' +
     '<div class="mt-2 space-y-1 rounded-xl bg-slate-50 p-2.5 text-sm text-slate-600">' +
     '<p>飛行目的: ' + esc(f.purpose || '—') + '</p>' +
-    '<p>状態: ' + (f.isPreFlightReady ? '飛行待機（飛行前点検済）' : '完了') + '</p>' +
+    '<p>状態: ' + (f.isCancelled ? '中止' : (f.isPreFlightReady ? '飛行待機（飛行前点検済）' : '完了')) + '</p>' +
+    (f.isCancelled
+      ? '<p>中止理由: ' + esc(f.abortReason || '—') + '</p>' +
+        (f.abortMemo ? '<p>中止メモ: ' + esc(f.abortMemo) + '</p>' : '') +
+        '<p>中止日時: ' + esc(f.abortedAt || '—') + '</p>'
+      : '') +
     '<p>座標: ' + (hasCoords ? esc(f.lat) + ', ' + esc(f.lng) + '（' + mapLink + '）' : '未記録') + '</p>' +
     '<p>安全影響: ' + esc(f.safetyEvent || 'なし') + '</p>' +
     '<p>登録日時: ' + esc(f.createdAt || '—') + '</p>' +
@@ -5980,6 +6330,7 @@ function searchLog(reset) {
     from: filters.from,
     to: filters.to,
     droneId: filters.droneId,
+    status: filters.status,
     q: filters.q,
     limit: 50,
     offset: offset
@@ -6098,6 +6449,8 @@ function buildExcelPayloadFromForm() {
 /** 日誌一覧の1件から Excel 出力用のペイロードを組み立てる */
 function buildExcelPayloadFromFlight(f) {
   if (!f) return null;
+  // 中止（cancelled）は様式1（飛行日誌）の出力対象外
+  if (isCancelled(f)) return null;
 
   var notes = [];
   if (f.hasSafetyEvent || (f.safetyEvent && f.safetyEvent !== 'なし')) {
@@ -6127,12 +6480,14 @@ function buildExcelPayloadFromFlight(f) {
 /**
  * Excel 出力に使うデータを決める。
  * 現在の入力が揃っていればそれを優先し、未入力なら日誌の最新記録を使う。
+ * 中止（cancelled）した記録は対象外（次の新しい記録を採用する）。
  */
 function buildExcelExportPayload() {
   var current = buildExcelPayloadFromForm();
   if (current) return current;
 
-  var latest = (state.log.items || [])[0];
+  var items = (state.log.items || []).filter(function (f) { return !f.isCancelled; });
+  var latest = items[0];
   return latest ? buildExcelPayloadFromFlight(latest) : null;
 }
 
@@ -6329,7 +6684,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -10146,6 +10501,20 @@ function handleDelegatedClick(ev) {
     return;
   }
 
+  var abortBtn = target.closest('[data-abort-flight-id]');
+  if (abortBtn) {
+    var abortId = abortBtn.getAttribute('data-abort-flight-id');
+    if (abortId) openAbortModal(abortId);
+    return;
+  }
+
+  var restoreBtn = target.closest('[data-restore-flight-id]');
+  if (restoreBtn) {
+    var restoreId = restoreBtn.getAttribute('data-restore-flight-id');
+    if (restoreId) restoreFlightRecord(restoreId);
+    return;
+  }
+
   var itemBtn = target.closest('[data-item-btn]');
   if (itemBtn) {
     var row = itemBtn.closest('[data-item]');
@@ -10232,6 +10601,9 @@ function bindEvents() {
   document.addEventListener('change', handleFlagChange);
 
   $('#entry-form').addEventListener('submit', handleSave);
+
+  var abortForm = $('#abort-form');
+  if (abortForm) abortForm.addEventListener('submit', handleAbortSubmit);
 
   var clearBtn = $('#clear-btn');
   if (clearBtn) clearBtn.addEventListener('click', handleClearForm);
@@ -10527,8 +10899,9 @@ function bindEvents() {
     $('#log-filter-from').value = '';
     $('#log-filter-to').value = '';
     $('#log-filter-drone').value = '';
+    $('#log-filter-status').value = '';
     $('#log-filter-q').value = '';
-    state.filters = { from: '', to: '', droneId: '', q: '' };
+    state.filters = { from: '', to: '', droneId: '', status: '', q: '' };
     renderLogFromBootstrap();
   });
 

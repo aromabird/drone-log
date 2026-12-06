@@ -26,6 +26,12 @@ const {
   FLIGHT_STATUS,
   normalizeFlightStatus,
   isPreFlightReady,
+  isCancelled,
+  isCompletedFlight,
+  flightStatusRank,
+  normalizeAbortInfo,
+  ABORT_REASONS,
+  ABORT_MEMO_MAX,
   buildPreflightSummary,
   computeDurationMinutes,
   summarizeInspection,
@@ -59,8 +65,56 @@ test('normalizeFlightStatus: status 未設定の旧データは completed', () =
 test('isPreFlightReady: 待機中だけ true', () => {
   assert.equal(isPreFlightReady({ status: 'pre_flight_ready' }), true);
   assert.equal(isPreFlightReady({ status: 'completed' }), false);
+  assert.equal(isPreFlightReady({ status: 'cancelled' }), false);
   assert.equal(isPreFlightReady({}), false);
   assert.equal(isPreFlightReady(null), false);
+});
+
+test('normalizeFlightStatus: cancelled を保持し、完了へ丸めない', () => {
+  assert.equal(normalizeFlightStatus('cancelled'), FLIGHT_STATUS.CANCELLED);
+  assert.equal(normalizeFlightStatus('pre_flight_ready'), FLIGHT_STATUS.PRE_FLIGHT_READY);
+  // 未知の値は従来どおり completed（後方互換）へ倒す
+  assert.equal(normalizeFlightStatus('canceled'), FLIGHT_STATUS.COMPLETED);
+});
+
+test('isCancelled / isCompletedFlight: status 3値を取り違えない', () => {
+  assert.equal(isCancelled({ status: 'cancelled' }), true);
+  assert.equal(isCancelled({ status: 'pre_flight_ready' }), false);
+  assert.equal(isCancelled({ status: 'completed' }), false);
+  assert.equal(isCancelled({}), false);
+  assert.equal(isCancelled(null), false);
+
+  assert.equal(isCompletedFlight({ status: 'completed' }), true);
+  assert.equal(isCompletedFlight({}), true, 'status 未設定の旧データは完了扱い');
+  assert.equal(isCompletedFlight({ status: 'cancelled' }), false);
+  assert.equal(isCompletedFlight({ status: 'pre_flight_ready' }), false);
+});
+
+test('flightStatusRank: 飛行待機 → 中止 → 完了の順', () => {
+  assert.equal(flightStatusRank({ status: 'pre_flight_ready' }), 0);
+  assert.equal(flightStatusRank({ status: 'cancelled' }), 1);
+  assert.equal(flightStatusRank({ status: 'completed' }), 2);
+  assert.equal(flightStatusRank({}), 2);
+});
+
+test('normalizeAbortInfo: 理由は選択肢のみ・メモは上限内に収める', () => {
+  assert.deepEqual(plain(ABORT_REASONS), ['天候・風速', '機体トラブル', '現地状況', '体調', 'その他']);
+
+  const ok = normalizeAbortInfo({ reason: ' 天候・風速 ', memo: ' 強風 ', at: '2026-12-06 09:00:00' });
+  assert.deepEqual(plain(ok), { reason: '天候・風速', memo: '強風', at: '2026-12-06 09:00:00', error: '' });
+
+  // 未選択・自由入力の理由は拒否する
+  const empty = normalizeAbortInfo({});
+  assert.equal(empty.error, '中止理由を選択してください。');
+  assert.equal(normalizeAbortInfo({ reason: '強風のため' }).error, '中止理由を選択してください。');
+
+  // メモ超過はエラーにしつつ、保持する値は上限で切る
+  const tooLong = normalizeAbortInfo({ reason: 'その他', memo: 'あ'.repeat(ABORT_MEMO_MAX + 1) });
+  assert.match(tooLong.error, /200文字以内/);
+  assert.equal(Array.from(tooLong.memo).length, ABORT_MEMO_MAX);
+
+  // メモは任意（未入力でも通る）
+  assert.equal(normalizeAbortInfo({ reason: 'その他' }).error, '');
 });
 
 test('buildPreflightSummary: 例どおりの要約を返す', () => {

@@ -204,6 +204,57 @@ test('フッターのバージョンは HTML の静的表記を正とし、開�
   assert.equal(localVersion[1], staticVersion[1], 'HTML と -local のバージョンがずれています');
 });
 
+test('中止（cancelled）: 状態フィルタ・中止ダイアログ・CSV/Excel除外が揃っている', () => {
+  // 絞り込みに状態セレクタ（すべて / 完了 / 飛行待機 / 中止）
+  const status = HTML.match(/<select id="log-filter-status"[\s\S]*?<\/select>/);
+  assert.ok(status, '#log-filter-status がありません');
+  const values = Array.from(status[0].matchAll(/<option value="([^"]*)"/g), (m) => m[1]);
+  assert.deepEqual(values, ['', 'completed', 'pre_flight_ready', 'cancelled']);
+
+  // 中止ダイアログは MODAL_IDS に登録し、理由は ABORT_REASONS から描画する
+  assert.match(HTML, /<div id="modal-abort"/);
+  assert.match(JS, /var MODAL_IDS = \[[^\]]*'modal-abort'/);
+  assert.match(JS, /function renderAbortReasons_\(\)/);
+  assert.match(JS, /ABORT_REASONS\.map/);
+  assert.match(JS, /abortForm\.addEventListener\('submit', handleAbortSubmit\)/);
+  // DIPS の取消を促す注意書きを必ず出す（中止＝通報取消ではない）
+  assert.match(HTML, /DIPSで通報済みの場合は、そちらの取消も必要です。/);
+
+  // カードの操作は委譲ハンドラで拾う（飛行待機=中止にする / 中止=取り消す）
+  assert.match(JS, /data-abort-flight-id=/);
+  assert.match(JS, /data-restore-flight-id=/);
+  assert.match(JS, /closest\('\[data-abort-flight-id\]'\)/);
+  assert.match(JS, /closest\('\[data-restore-flight-id\]'\)/);
+  assert.match(JS, /function mockCancelFlight\(payload\)/);
+  assert.match(JS, /function mockRestoreFlight\(payload\)/);
+
+  // 中止は様式1〜3の出力対象外（CSV 2種 + Excel）
+  const dips = JS.match(/function mockBuildDipsCsv\(db, options\) \{[\s\S]*?\n\}/);
+  assert.ok(dips, 'mockBuildDipsCsv がありません');
+  assert.match(dips[0], /f\.isCancelled/, '様式1 CSV が中止を除外していません');
+  const inspectionCsv = JS.match(/function mockBuildInspectionCsv\(db, options\) \{[\s\S]*?\n\}/);
+  assert.ok(inspectionCsv, 'mockBuildInspectionCsv がありません');
+  assert.match(inspectionCsv[0], /cancelledFlightIds/, '様式2・3 CSV が中止を除外していません');
+  assert.match(JS, /function buildExcelPayloadFromFlight\(f\) \{[\s\S]{0,200}isCancelled\(f\)/);
+
+  // 一覧の並びは 飛行待機 → 中止 → 完了
+  assert.match(JS, /flightStatusRank\(a\)/);
+
+  // 集計・統計は completed だけを数える（!isPreFlightReady だと中止が完了に混ざる）
+  assert.ok(!/return !f\.isPreFlightReady/.test(JS), '中止が完了として集計されています');
+  assert.match(JS, /var completed = all\.filter\(function \(f\) \{ return f\.isCompleted; \}\);/);
+
+  // 中止した記録の中止保存は拒否する（再開→保存の取り違え防止）
+  assert.match(JS, /if \(existing && isCancelled\(existing\)\)/);
+});
+
+test('「クリア」は確認ダイアログ付きで、自動保存の下書きも破棄する', () => {
+  assert.match(JS, /window\.confirm\('入力中の内容をすべてクリアしますか？'\)/);
+  assert.match(JS, /function handleClearForm\(\)[\s\S]{0,400}clearDraft\(\)/);
+  // 予約済みのデバウンス保存（600ms）を解除しないと、クリア後に下書きが復活する
+  assert.match(JS, /function clearDraft\(\)[\s\S]{0,300}clearTimeout\(state\.entry\.draftTimer\)/);
+});
+
 test('特定飛行チップは該当箇所へ移動するだけで、チェック状態を変更しない', () => {
   // サマリーのチップ行（初期は非表示）と、現場環境/周辺インフラの要点チップ
   assert.match(HTML, /<div id="summary-specific" class="hidden"[^>]*aria-label="特定飛行の該当・要確認項目"><\/div>/);

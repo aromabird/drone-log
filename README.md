@@ -214,6 +214,19 @@ PWA が外部の気象 API を直接叩くのは、**BFF に接続できない�
 - 入力は 600ms デバウンスで `localStorage`（`drone-log:draft:v1`）へ自動退避し、次回起動時に「復元 / 破棄」を選べます。
   保存成功・入力をクリア・破棄で下書きは削除されます。
 
+### 中止（cancelled）— 飛ばさなかった記録
+
+天候・機体トラブルなどで飛行を中止した場合も、飛行日・場所・飛行前点検を残したまま記録できます。
+
+- 日誌一覧の「⏳ 飛行待機」カードで **「中止にする」** を押すと、中止理由（天候・風速 / 機体トラブル / 現地状況 / 体調 / その他）と
+  任意メモ（200文字）を1画面で入力し、`status: "cancelled"` として保存します（`abortReason` / `abortMemo` / `abortedAt`）。
+- **DIPS で通報済みの場合は、中止にしても通報の取消にはなりません。** ダイアログにもその注意を常時表示します。
+- 中止した記録は日誌一覧に「中止」バッジで残り、**飛行回数・飛行時間・機体の点検期限の集計には含めません**。
+- **様式1〜3（飛行日誌・点検記録）の CSV と Excel には出力しません。**
+- 誤操作時は「中止を取り消す」で `pre_flight_ready` へ戻せます（中止理由・メモ・中止日時は記録として残ります）。
+  中止した記録は完了保存できないため、再開して保存する場合は先に取り消してください。
+- 日誌の絞り込みに **状態（すべて / 完了 / 飛行待機 / 中止）** を追加しています。
+
 ### アクションボタン（屋外向け）
 
 外部 API・センサーを叩くボタン（現在地を取得（GPS）／ワンタップでまとめて確認／現場環境からリスク判定／AI診断／周辺インフラ確認／各保存）は、
@@ -419,7 +432,7 @@ node tests/e2e_ai_comment.cjs
 # 7) BFF のテスト（drone-log-bff 側）
 cd ../drone-log-bff
 .venv/bin/python tests/test_diagnose.py   # /api/diagnose（プロンプト条件・文末での切り詰め）
-./tests/flight_records_test.sh   # /api/flight-records（status・点検13項目の検証）
+./tests/flight_records_test.sh   # /api/flight-records（status・点検13項目・中止の検証）
 ./tests/backup_test.sh           # バックアップAPI
 ./tests/smoke_test.sh            # 起動中の BFF に対するスモーク
 ```

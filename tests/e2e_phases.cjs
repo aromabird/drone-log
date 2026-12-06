@@ -8,6 +8,7 @@
  *   4. 再読み込み → 再開バナー → フェーズ3 → 打刻 → 飛行後点検 → 完了保存
  *   5. 下書きの自動保存 / 復元
  *   6. status 未設定の旧データが completed として扱われる
+ *   7. 中止（cancelled）: 理由必須 / カード・集計・CSV除外 / 取り消しで飛行待機へ戻る
  *
  * 実行（puppeteer は npx キャッシュを自動検出）:
  *   node tests/e2e_phases.cjs
@@ -264,6 +265,8 @@ async function main() {
     page.setDefaultTimeout(20000);
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(String(err && err.message ? err.message : err)));
+    // 中止の取り消しなどは window.confirm を使うため、E2E では常に承認する
+    page.on('dialog', (dialog) => dialog.accept());
     await page.evaluateOnNewDocument(pageStubs, buildStore());
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded' });
 
@@ -662,6 +665,150 @@ async function main() {
     assert(legacy.total >= 2, '旧データが完了として数えられていません: ' + legacy.total);
     assert(legacy.pendingChip === false, '旧データに待機チップが付いています');
     console.log('10) 旧データ（statusなし）の後方互換 OK');
+
+    // 11) 中止（cancelled）: 待機ログを中止 → カード表示・集計・CSV除外 → 取り消し
+    await page.evaluate(() => {
+      const key = 'drone-log:mock:v1';
+      const db = JSON.parse(localStorage.getItem(key));
+      db.flights.push({
+        flightId: 'FLT-0100', status: 'pre_flight_ready', date: '2026-12-06',
+        pilotId: 'PLT-0001', droneId: 'DRN-0001',
+        takeoffPlace: '中止テスト場所', landingPlace: '', lat: null, lng: null,
+        takeoffTime: '', landingTime: '', durationMin: 0,
+        specificFlags: ['非特定飛行'], hasClearZone: true, category: 'カテゴリーⅠ',
+        safetyEvent: 'なし', purpose: '空撮',
+        preflightSavedAt: '2026-12-06 08:00:00',
+        preflightSummary: { time: '08:00', result: '合格' },
+        completedAt: '', createdAt: '2026-12-06 08:00:00', updatedAt: '2026-12-06 08:00:00'
+      });
+      localStorage.setItem(key, JSON.stringify(db));
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.state && window.state.ready === true);
+
+    const beforeCancel = await page.evaluate(() => ({
+      pending: window.state.data.pendingCount,
+      total: window.state.data.stats.totalFlights
+    }));
+    assert(beforeCancel.pending === 1,
+      '中止テスト用の待機ログがありません: ' + beforeCancel.pending);
+
+    await page.evaluate(() => document.querySelector('[data-tab="log"]').click());
+    await page.waitForFunction(() => !document.querySelector('#panel-log').classList.contains('hidden'));
+    await page.waitForFunction(() => !!document.querySelector('[data-abort-flight-id="FLT-0100"]'));
+
+    await page.evaluate(() => document.querySelector('[data-abort-flight-id="FLT-0100"]').click());
+    await page.waitForFunction(() => !document.querySelector('#modal-abort').classList.contains('hidden'));
+    const abortModal = await page.evaluate(() => ({
+      place: document.querySelector('#abort-target-place').textContent,
+      reasons: Array.from(document.querySelectorAll('#abort-reasons input[name="abort-reason"]'))
+        .map((el) => el.value),
+      dipsNotice: document.querySelector('#modal-abort').textContent.indexOf('DIPS') !== -1,
+      memoMax: document.querySelector('#abort-memo').getAttribute('maxlength')
+    }));
+    assert(abortModal.place === '中止テスト場所', '中止ダイアログの対象場所が不正: ' + abortModal.place);
+    assert(abortModal.reasons.join('|') === '天候・風速|機体トラブル|現地状況|体調|その他',
+      '中止理由の選択肢が不正: ' + abortModal.reasons.join('|'));
+    assert(abortModal.dipsNotice, 'DIPS取消の注意書きがありません');
+    assert(abortModal.memoMax === '200', '中止メモの上限が200文字ではありません: ' + abortModal.memoMax);
+
+    // 理由未選択では保存しない
+    await page.evaluate(() => document.querySelector('#btn-abort-confirm').click());
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const stillPending = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      return db.flights.filter((f) => f.flightId === 'FLT-0100')[0].status;
+    });
+    assert(stillPending === 'pre_flight_ready', '理由未選択で中止が保存されました');
+
+    await page.evaluate(() => {
+      document.querySelector('#abort-reason-0').click();
+      document.querySelector('#abort-memo').value = '強風のため中止';
+      document.querySelector('#btn-abort-confirm').click();
+    });
+    await waitFor(async () => {
+      const status = await page.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+        const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+        return rec && rec.status;
+      });
+      return status === 'cancelled';
+    }, { message: '中止が保存されません' });
+    await page.waitForFunction(() => document.querySelector('#modal-abort').classList.contains('hidden'));
+    // 一覧・バナーは loadBootstrap 後に再描画されるため、待機件数の反映を待つ
+    await waitFor(() => page.evaluate(() => window.state.data.pendingCount === 0), {
+      message: '中止後に待機件数が更新されません'
+    });
+
+    const cancelled = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+      const card = Array.from(document.querySelectorAll('#log-list article'))
+        .filter((el) => el.textContent.indexOf('FLT-0100') !== -1)[0];
+      return {
+        status: rec.status, reason: rec.abortReason, memo: rec.abortMemo, at: rec.abortedAt,
+        pending: window.state.data.pendingCount,
+        total: window.state.data.stats.totalFlights,
+        cardText: card ? card.textContent : '',
+        hasRestore: !!(card && card.querySelector('[data-restore-flight-id="FLT-0100"]')),
+        hasAbortBtn: !!(card && card.querySelector('[data-abort-flight-id="FLT-0100"]'))
+      };
+    });
+    assert(cancelled.status === 'cancelled', 'status が cancelled ではありません: ' + cancelled.status);
+    assert(cancelled.reason === '天候・風速', '中止理由が保存されていません: ' + cancelled.reason);
+    assert(cancelled.memo === '強風のため中止', '中止メモが保存されていません: ' + cancelled.memo);
+    assert(!!cancelled.at, '中止日時が記録されていません');
+    assert(cancelled.pending === 0, '中止後も待機件数に残っています: ' + cancelled.pending);
+    assert(cancelled.total === beforeCancel.total,
+      '中止が完了件数に加算されています: ' + cancelled.total + ' (before ' + beforeCancel.total + ')');
+    assert(cancelled.cardText.indexOf('中止') !== -1, 'カードに中止の表示がありません');
+    assert(cancelled.hasRestore, '中止カードに「中止を取り消す」がありません');
+    assert(!cancelled.hasAbortBtn, '中止カードに「中止にする」が残っています');
+
+    const exportsCheck = await page.evaluate(() => {
+      const db = window.mockLoad();
+      const dips = window.mockBuildDipsCsv(db, {});
+      const inspections = window.mockBuildInspectionCsv(db, {});
+      const filtered = window.mockGetFlights(db, { status: 'cancelled', limit: 50, offset: 0 });
+      return {
+        dipsHasCancelled: dips.content.indexOf('FLT-0100') !== -1,
+        inspectionsHasCancelled: inspections.content.indexOf('FLT-0100') !== -1,
+        filtered: filtered.items.map((f) => f.flightId)
+      };
+    });
+    assert(!exportsCheck.dipsHasCancelled, '様式1 CSV に中止が出力されています');
+    assert(!exportsCheck.inspectionsHasCancelled, '様式2・3 CSV に中止の点検が出力されています');
+    assert(exportsCheck.filtered.length === 1 && exportsCheck.filtered[0] === 'FLT-0100',
+      'status=cancelled の絞り込みが不正: ' + exportsCheck.filtered);
+
+    // 取り消し → 飛行待機へ戻る（中止理由は記録として残す）
+    await page.evaluate(() => document.querySelector('[data-restore-flight-id="FLT-0100"]').click());
+    await waitFor(async () => {
+      const status = await page.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+        const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+        return rec && rec.status;
+      });
+      return status === 'pre_flight_ready';
+    }, { message: '中止の取り消しが保存されません' });
+    await waitFor(() => page.evaluate(() => window.state.data.pendingCount === 1), {
+      message: '取り消し後に待機件数が更新されません'
+    });
+
+    const restoredCancel = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+      return {
+        status: rec.status, reason: rec.abortReason,
+        pending: window.state.data.pendingCount,
+        hasRestore: !!document.querySelector('[data-restore-flight-id="FLT-0100"]')
+      };
+    });
+    assert(restoredCancel.status === 'pre_flight_ready', '中止の取り消し後も cancelled のままです');
+    assert(restoredCancel.reason === '天候・風速', '中止理由が消えています: ' + restoredCancel.reason);
+    assert(restoredCancel.pending === 1, '取り消し後も待機件数が増えていません: ' + restoredCancel.pending);
+    assert(!restoredCancel.hasRestore, '取り消し後も「中止を取り消す」が残っています');
+    console.log('11) 中止（cancelled）: 理由必須 / カード・集計・CSV除外 / 取り消し OK');
 
     assert(pageErrors.length === 0, 'ページ内でJSエラーが発生しました: ' + pageErrors.join(' / '));
     console.log('E2E PASSED');
