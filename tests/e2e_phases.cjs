@@ -765,6 +765,60 @@ async function main() {
     assert(cancelled.hasRestore, '中止カードに「中止を取り消す」がありません');
     assert(!cancelled.hasAbortBtn, '中止カードに「中止にする」が残っています');
 
+    // 段階A: 通報取消済み（FlightPlan=cancelled とは別の通報状態）を記録できる
+    const layerAfterCancel = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+      return {
+        schemaVersion: db.schemaVersion,
+        planStatus: rec.planStatus,
+        logStatus: rec.logStatus,
+        notificationStatus: rec.notificationStatus,
+        hasNotifyBtn: !!document.querySelector('[data-notify-cancel-flight-id="FLT-0100"]')
+      };
+    });
+    assert(layerAfterCancel.schemaVersion === 2,
+      'ローカルデータが schemaVersion=2 へ移行されていません: ' + layerAfterCancel.schemaVersion);
+    assert(layerAfterCancel.planStatus === 'cancelled', 'FlightPlan が cancelled ではありません: ' + layerAfterCancel.planStatus);
+    assert(layerAfterCancel.logStatus === 'cancelled',
+      '点検後の中止で FlightLog が cancelled になっていません: ' + layerAfterCancel.logStatus);
+    assert(layerAfterCancel.notificationStatus === 'unknown',
+      '移行/中止直後の通報状態は unknown であるべきです: ' + layerAfterCancel.notificationStatus);
+    assert(layerAfterCancel.hasNotifyBtn, '中止カードに「通報取消済みにする」がありません');
+
+    await page.evaluate(() => document.querySelector('[data-notify-cancel-flight-id="FLT-0100"]').click());
+    await waitFor(async () => {
+      const value = await page.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+        const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+        return rec && rec.notificationStatus;
+      });
+      return value === 'notification_cancelled';
+    }, { message: '通報取消済みが保存されません' });
+    await waitFor(() => page.evaluate(() =>
+      !document.querySelector('[data-notify-cancel-flight-id="FLT-0100"]')),
+    { message: '通報取消済み後の再描画が終わりません' });
+
+    const notifiedCancelled = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
+      const card = Array.from(document.querySelectorAll('#log-list article'))
+        .filter((el) => el.textContent.indexOf('FLT-0100') !== -1)[0];
+      return {
+        status: rec.status,
+        planStatus: rec.planStatus,
+        cancelledAt: rec.notificationCancelledAt,
+        cardText: card ? card.textContent : '',
+        hasNotifyBtn: !!(card && card.querySelector('[data-notify-cancel-flight-id="FLT-0100"]'))
+      };
+    });
+    assert(notifiedCancelled.status === 'cancelled', '通報取消済みで飛行中止（status）が消えています');
+    assert(notifiedCancelled.planStatus === 'cancelled', '通報取消済みで FlightPlan が cancelled でなくなりました');
+    assert(!!notifiedCancelled.cancelledAt, '通報取消日時が記録されていません');
+    assert(notifiedCancelled.cardText.indexOf('通報取消済み') !== -1,
+      'カードに通報取消済みのバッジがありません');
+    assert(!notifiedCancelled.hasNotifyBtn, '通報取消済み後もボタンが残っています');
+
     const exportsCheck = await page.evaluate(() => {
       const db = window.mockLoad();
       const dips = window.mockBuildDipsCsv(db, {});
@@ -800,12 +854,18 @@ async function main() {
       const rec = db.flights.filter((f) => f.flightId === 'FLT-0100')[0];
       return {
         status: rec.status, reason: rec.abortReason,
+        planStatus: rec.planStatus, logStatus: rec.logStatus,
+        notificationStatus: rec.notificationStatus,
         pending: window.state.data.pendingCount,
         hasRestore: !!document.querySelector('[data-restore-flight-id="FLT-0100"]')
       };
     });
     assert(restoredCancel.status === 'pre_flight_ready', '中止の取り消し後も cancelled のままです');
     assert(restoredCancel.reason === '天候・風速', '中止理由が消えています: ' + restoredCancel.reason);
+    assert(restoredCancel.planStatus === 'ready', '中止の取り消しで FlightPlan が ready に戻っていません');
+    assert(restoredCancel.logStatus === 'cancelled', '中止の取り消しで既存 FlightLog が失われています');
+    assert(restoredCancel.notificationStatus === 'notification_cancelled',
+      '中止の取り消しで通報取消済みの記録が失われています');
     assert(restoredCancel.pending === 1, '取り消し後も待機件数が増えていません: ' + restoredCancel.pending);
     assert(!restoredCancel.hasRestore, '取り消し後も「中止を取り消す」が残っています');
     console.log('11) 中止（cancelled）: 理由必須 / カード・集計・CSV除外 / 取り消し OK');

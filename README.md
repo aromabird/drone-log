@@ -227,6 +227,23 @@ PWA が外部の気象 API を直接叩くのは、**BFF に接続できない�
   中止した記録は完了保存できないため、再開して保存する場合は先に取り消してください。
 - 日誌の絞り込みに **状態（すべて / 完了 / 飛行待機 / 中止）** を追加しています。
 
+### 三層モデル（v1.6.0・段階A）
+
+DIPS 2.0 の手続き（許可・承認 → 飛行計画通報 → 飛行実績・日誌）に合わせ、データを **Approval / FlightPlan / FlightLog** の三層に分けて保持します。
+既存の `status`（`pre_flight_ready` / `completed` / `cancelled`）は互換のため残し、各記録に次の状態を追加しています。
+
+| 層 | フィールド | 値 |
+|---|---|---|
+| 承認 | `approvals[]`（`approvalId` で多対1に紐付け） | 申請種別（場所特定なし包括 / 場所特定包括 / 個別）、適用マニュアル（`01` / `02`。併用不可）、承認番号、有効期間、カバー判定 `coverage` |
+| 飛行計画 | `planStatus` / `notificationStatus` | `draft` / `ready` / `cancelled` / `flown`、通報は `not_required` / `pending` / `notified` / `notification_cancelled` / `unknown` |
+| 実績 | `logStatus` | `none` / `ready` / `completed` / `cancelled` |
+
+- 保存データは `schemaVersion: 2` へ**冪等に移行**します（旧 `status` から `planStatus` / `logStatus` を導出し、通報状態は推測せず `unknown`）。
+- 既存の中止レコードは、飛行前点検などの実績を失わないよう **FlightLog=`cancelled` として移行**します。一方、新規の点検前中止では FlightLog を作りません。
+- 中止を取り消すと FlightPlan は `ready` に戻り、既存の FlightLog は保持します。
+- **通報済みの中止**は、DIPS で通報を削除したあと中止カードの **「通報取消済みにする」** で `notification_cancelled` を記録できます（飛行中止そのものとは別の状態）。
+- 承認・保険のマスタは段階Aではデータ層のみ（画面は段階B以降）。技能証明番号・保険証券番号は端末内にのみ保存し、BFF へは送りません。
+
 ### アクションボタン（屋外向け）
 
 外部 API・センサーを叩くボタン（現在地を取得（GPS）／ワンタップでまとめて確認／現場環境からリスク判定／AI診断／周辺インフラ確認／各保存）は、

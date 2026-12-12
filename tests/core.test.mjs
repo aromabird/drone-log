@@ -32,6 +32,20 @@ const {
   normalizeAbortInfo,
   ABORT_REASONS,
   ABORT_MEMO_MAX,
+  SCHEMA_VERSION,
+  PLAN_STATUS,
+  NOTIFICATION_STATUS,
+  LOG_STATUS,
+  APPLICATION_TYPES,
+  MANUAL_TYPES,
+  normalizeApplicationType,
+  normalizeManualType,
+  normalizeNotificationStatus,
+  normalizeCoverage,
+  derivePlanStatus_,
+  deriveLogStatus_,
+  isNotificationCancelled,
+  migrateStoreData_,
   buildPreflightSummary,
   computeDurationMinutes,
   summarizeInspection,
@@ -502,3 +516,160 @@ test('buildDecisionSummary: 未確認・一部確認・要確認を区別し、�
   assert.equal(clear.warnings[0].level, 'info');
   assert.match(clear.warnings[0].text, /自動検知なし/);
 });
+
+/* ===== 段階A: 三層モデル（DIPS 2.0）の移行・ステータス分離 ===== */
+
+test('migrateStoreData_: 既存4パターンを移行対応表どおりに三層へ分離する', () => {
+  const db = {
+    flights: [
+      { flightId: 'FLT-0001' }, // status 未設定（旧データ＝完了扱い）
+      { flightId: 'FLT-0002', status: 'pre_flight_ready' },
+      { flightId: 'FLT-0003', status: 'cancelled', abortReason: '天候・風速' },
+      { flightId: 'FLT-0004', status: 'completed' }
+    ]
+  };
+
+  assert.equal(migrateStoreData_(db), true);
+  assert.equal(db.schemaVersion, SCHEMA_VERSION);
+  assert.deepEqual(plain(db.approvals), []);
+  assert.deepEqual(plain(db.insurances), []);
+
+  const byId = {};
+  db.flights.forEach((row) => { byId[row.flightId] = row; });
+
+  // 未設定 → flown / completed / unknown（後方互換）
+  assert.equal(byId['FLT-0001'].planStatus, PLAN_STATUS.FLOWN);
+  assert.equal(byId['FLT-0001'].logStatus, LOG_STATUS.COMPLETED);
+  assert.equal(byId['FLT-0001'].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
+
+  // 飛行待機 → ready / ready / unknown
+  assert.equal(byId['FLT-0002'].planStatus, PLAN_STATUS.READY);
+  assert.equal(byId['FLT-0002'].logStatus, LOG_STATUS.READY);
+  assert.equal(byId['FLT-0002'].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
+
+  // 中止 → cancelled / cancelled / unknown（追加制約4: 実績を失わないよう FlightLog を保持）
+  assert.equal(byId['FLT-0003'].planStatus, PLAN_STATUS.CANCELLED);
+  assert.equal(byId['FLT-0003'].logStatus, LOG_STATUS.CANCELLED);
+  assert.equal(byId['FLT-0003'].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
+  assert.equal(byId['FLT-0003'].abortReason, '天候・風速');
+
+  // 完了 → flown / completed / unknown
+  assert.equal(byId['FLT-0004'].planStatus, PLAN_STATUS.FLOWN);
+  assert.equal(byId['FLT-0004'].logStatus, LOG_STATUS.COMPLETED);
+  assert.equal(byId['FLT-0004'].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
+});
+
+test('migrateStoreData_: 2回目は変更なし（冪等）', () => {
+  const db = { flights: [{ flightId: 'FLT-0001', status: 'cancelled' }] };
+
+  assert.equal(migrateStoreData_(db), true);
+  const snapshot = JSON.stringify(db);
+
+  assert.equal(migrateStoreData_(db), false, '2回目は false（書き戻さない）');
+  assert.equal(JSON.stringify(db), snapshot, '2回目でデータが変化しない');
+});
+
+test('migrateStoreData_: 既に三層値があるレコードは上書きしない', () => {
+  const db = {
+    flights: [{
+      flightId: 'FLT-0001',
+      status: 'cancelled',
+      planStatus: PLAN_STATUS.FLOWN, // 将来の手動修正を想定（移行で潰さない）
+      logStatus: LOG_STATUS.COMPLETED,
+      notificationStatus: NOTIFICATION_STATUS.NOTIFIED
+    }]
+  };
+
+  migrateStoreData_(db);
+  assert.equal(db.flights[0].planStatus, PLAN_STATUS.FLOWN);
+  assert.equal(db.flights[0].logStatus, LOG_STATUS.COMPLETED);
+  assert.equal(db.flights[0].notificationStatus, NOTIFICATION_STATUS.NOTIFIED);
+});
+
+
+test('normalizeNotificationStatus: 5値のみ許可し、unnotified / cancelled は unknown', () => {
+  assert.equal(normalizeNotificationStatus('not_required'), NOTIFICATION_STATUS.NOT_REQUIRED);
+  assert.equal(normalizeNotificationStatus('pending'), NOTIFICATION_STATUS.PENDING);
+  assert.equal(normalizeNotificationStatus('notified'), NOTIFICATION_STATUS.NOTIFIED);
+  assert.equal(normalizeNotificationStatus('notification_cancelled'), NOTIFICATION_STATUS.NOTIFICATION_CANCELLED);
+  assert.equal(normalizeNotificationStatus('unknown'), NOTIFICATION_STATUS.UNKNOWN);
+  // 付録の表記（unnotified / cancelled）は通報状態として採用しない（追加制約3）
+  assert.equal(normalizeNotificationStatus('unnotified'), NOTIFICATION_STATUS.UNKNOWN);
+  assert.equal(normalizeNotificationStatus('cancelled'), NOTIFICATION_STATUS.UNKNOWN);
+  assert.equal(normalizeNotificationStatus(undefined), NOTIFICATION_STATUS.UNKNOWN);
+});
+
+test('isNotificationCancelled: 通報取消済みだけ true（飛行中止とは別）', () => {
+  assert.equal(isNotificationCancelled({
+    status: 'cancelled', notificationStatus: 'notification_cancelled'
+  }), true);
+  assert.equal(isNotificationCancelled({
+    status: 'cancelled', notificationStatus: 'unknown'
+  }), false);
+  assert.equal(isNotificationCancelled({ status: 'cancelled' }), false);
+  // 飛行中止（FlightPlan=cancelled）は維持される
+  assert.equal(isCancelled({
+    status: 'cancelled', notificationStatus: 'notification_cancelled'
+  }), true);
+});
+
+test('normalizeApplicationType / normalizeManualType: 追加制約1の語彙だけ許可', () => {
+  assert.equal(normalizeApplicationType('blanket_no_location'), APPLICATION_TYPES.BLANKET_NO_LOCATION);
+  assert.equal(normalizeApplicationType('blanket_with_location'), APPLICATION_TYPES.BLANKET_WITH_LOCATION);
+  assert.equal(normalizeApplicationType('individual'), APPLICATION_TYPES.INDIVIDUAL);
+  assert.equal(normalizeApplicationType('spot'), '');
+  assert.equal(normalizeApplicationType(null), '');
+
+  assert.equal(normalizeManualType('01'), MANUAL_TYPES.STANDARD_01);
+  assert.equal(normalizeManualType('02'), MANUAL_TYPES.STANDARD_02);
+  assert.equal(normalizeManualType('03'), '');
+  assert.equal(normalizeManualType('01,02'), '');
+});
+
+test('normalizeCoverage: 段階Aは unknown 固定で、判定済みフラグだけ true/false を保持', () => {
+  const empty = plain(normalizeCoverage(null));
+  assert.equal(empty.overall, 'unknown');
+  assert.equal(empty.periodOk, null);
+  assert.equal(empty.checkedAt, '');
+
+  const partial = plain(normalizeCoverage({
+    periodOk: true,
+    aircraftOk: 'yes', // 真偽値以外は null
+    overall: 'covered',
+    checkedAt: '2026-12-12 09:00:00'
+  }));
+  assert.equal(partial.overall, 'covered');
+  assert.equal(partial.periodOk, true);
+  assert.equal(partial.aircraftOk, null);
+  assert.equal(partial.checkedAt, '2026-12-12 09:00:00');
+});
+
+test('derivePlanStatus_ / deriveLogStatus_: 既存 status から三層状態を導出する', () => {
+  assert.equal(derivePlanStatus_(null), PLAN_STATUS.FLOWN);
+  assert.equal(derivePlanStatus_({ status: 'pre_flight_ready' }), PLAN_STATUS.READY);
+  assert.equal(derivePlanStatus_({ status: 'cancelled' }), PLAN_STATUS.CANCELLED);
+  assert.equal(derivePlanStatus_({ status: 'completed' }), PLAN_STATUS.FLOWN);
+
+  assert.equal(deriveLogStatus_(null), LOG_STATUS.COMPLETED);
+  assert.equal(deriveLogStatus_({ status: 'pre_flight_ready' }), LOG_STATUS.READY);
+  assert.equal(deriveLogStatus_({ status: 'cancelled' }), LOG_STATUS.CANCELLED);
+  assert.equal(deriveLogStatus_({ status: 'completed' }), LOG_STATUS.COMPLETED);
+});
+
+
+test('migrateStoreData_: schemaVersion=2 でも旧形式レコードは補完する（版ガードだけに頼らない）', () => {
+  // バックアップ復元や旧アプリが書いたレコードが後から混ざるケース
+  const db = {
+    schemaVersion: 2,
+    approvals: [],
+    insurances: [],
+    flights: [{ flightId: 'FLT-0200', status: 'pre_flight_ready' }]
+  };
+
+  assert.equal(migrateStoreData_(db), true, '未補完レコードがあれば true');
+  assert.equal(db.flights[0].planStatus, PLAN_STATUS.READY);
+  assert.equal(db.flights[0].logStatus, LOG_STATUS.READY);
+  assert.equal(db.flights[0].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
+  assert.equal(migrateStoreData_(db), false, '補完後は冪等');
+});
+

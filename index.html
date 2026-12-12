@@ -1711,7 +1711,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.5.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.6.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2318,6 +2318,149 @@ var FLIGHT_STATUS = {
   CANCELLED: 'cancelled'
 };
 var INSPECTION_TYPES = { PRE: '飛行前', POST: '飛行後' };
+
+/* ===== 段階A: DIPS 2.0 三層モデル（Approval / FlightPlan / FlightLog） =====
+ * 既存の `status`（pre_flight_ready / completed / cancelled）は互換のため残し、
+ * 三層の状態は同じ飛行レコード上に planStatus / notificationStatus / logStatus で保持する。
+ * ここは純粋ロジックのみ（DOM / localStorage 参照禁止）。 */
+var SCHEMA_VERSION = 2;
+
+var PLAN_STATUS = { DRAFT: 'draft', READY: 'ready', CANCELLED: 'cancelled', FLOWN: 'flown' };
+
+var NOTIFICATION_STATUS = {
+  NOT_REQUIRED: 'not_required',
+  PENDING: 'pending',
+  NOTIFIED: 'notified',
+  NOTIFICATION_CANCELLED: 'notification_cancelled',
+  UNKNOWN: 'unknown'
+};
+
+var LOG_STATUS = { NONE: 'none', READY: 'ready', COMPLETED: 'completed', CANCELLED: 'cancelled' };
+
+/** 通報状態の表示ラベル（画面は既存レイアウトを維持し、バッジ・詳細行だけ追加する） */
+var NOTIFICATION_STATUS_LABELS = {
+  not_required: '通報不要',
+  pending: '未通報',
+  notified: '通報済み',
+  notification_cancelled: '通報取消済み',
+  unknown: '通報状況不明'
+};
+
+/** Approval の申請種別（追加制約1: 場所特定なし包括 / 場所特定包括 / 個別） */
+var APPLICATION_TYPES = {
+  BLANKET_NO_LOCATION: 'blanket_no_location',
+  BLANKET_WITH_LOCATION: 'blanket_with_location',
+  INDIVIDUAL: 'individual'
+};
+var APPLICATION_TYPE_LABELS = {
+  blanket_no_location: '包括（場所特定なし）',
+  blanket_with_location: '包括（場所特定あり）',
+  individual: '個別'
+};
+
+/** 適用マニュアル区分（標準01 / 標準02。同一申請で併用不可＝単一値で保持する） */
+var MANUAL_TYPES = { STANDARD_01: '01', STANDARD_02: '02' };
+var MANUAL_TYPE_LABELS = { '01': '標準マニュアル01', '02': '標準マニュアル02' };
+
+/** 申請種別を正規化する（不正値は空文字） */
+function normalizeApplicationType(value) {
+  var allowed = [APPLICATION_TYPES.BLANKET_NO_LOCATION,
+    APPLICATION_TYPES.BLANKET_WITH_LOCATION, APPLICATION_TYPES.INDIVIDUAL];
+  return allowed.indexOf(value) === -1 ? '' : value;
+}
+
+/** 適用マニュアル区分を正規化する（01/02のみ。併用不可のため単一値） */
+function normalizeManualType(value) {
+  var text = String(value || '');
+  return text === MANUAL_TYPES.STANDARD_01 || text === MANUAL_TYPES.STANDARD_02 ? text : '';
+}
+
+/** 通報状態を正規化する（語彙外は unknown に落とす） */
+function normalizeNotificationStatus(value) {
+  var allowed = [NOTIFICATION_STATUS.NOT_REQUIRED, NOTIFICATION_STATUS.PENDING,
+    NOTIFICATION_STATUS.NOTIFIED, NOTIFICATION_STATUS.NOTIFICATION_CANCELLED,
+    NOTIFICATION_STATUS.UNKNOWN];
+  return allowed.indexOf(value) === -1 ? NOTIFICATION_STATUS.UNKNOWN : value;
+}
+
+/**
+ * 承認カバー判定結果の保持欄（追加制約2）。判定ロジックの本実装は段階B。
+ * 段階Aは「unknown」固定で、判定できた項目だけ true/false を保持できる。
+ */
+function normalizeCoverage(input) {
+  var source = input || {};
+  var flags = ['periodOk', 'aircraftOk', 'pilotOk', 'purposeOk', 'airspaceOk', 'methodOk'];
+  var out = { checkedAt: String(source.checkedAt || ''), overall: 'unknown' };
+  flags.forEach(function (key) {
+    out[key] = (source[key] === true || source[key] === false) ? source[key] : null;
+  });
+  if (source.overall === 'covered' || source.overall === 'out_of_range') {
+    out.overall = source.overall;
+  }
+  return out;
+}
+
+/** 既存 status から FlightPlan の状態を導出する（移行専用） */
+function derivePlanStatus_(record) {
+  var legacy = normalizeFlightStatus(record && record.status);
+  if (legacy === FLIGHT_STATUS.CANCELLED) return PLAN_STATUS.CANCELLED;
+  if (legacy === FLIGHT_STATUS.PRE_FLIGHT_READY) return PLAN_STATUS.READY;
+  return PLAN_STATUS.FLOWN;
+}
+
+/**
+ * 既存 status から FlightLog の状態を導出する（移行専用）。
+ * 追加制約4の非対称: 既存 cancelled は実績（飛行前点検）を失わないよう FlightLog=cancelled として移行する。
+ */
+function deriveLogStatus_(record) {
+  var legacy = normalizeFlightStatus(record && record.status);
+  if (legacy === FLIGHT_STATUS.CANCELLED) return LOG_STATUS.CANCELLED;
+  if (legacy === FLIGHT_STATUS.PRE_FLIGHT_READY) return LOG_STATUS.READY;
+  return LOG_STATUS.COMPLETED;
+}
+
+/** 通報取消済み（DIPSで通報を削除した記録）か */
+function isNotificationCancelled(record) {
+  return normalizeNotificationStatus(record && record.notificationStatus) ===
+    NOTIFICATION_STATUS.NOTIFICATION_CANCELLED;
+}
+
+/**
+ * ローカル保存データを三層モデルへ移行する（冪等）。
+ * - レコード単位で「未設定の項目だけ」を補完する（後から追加された旧形式レコードにも効く）
+ * - schemaVersion が 2 未満なら 2 へ上げる。既に 2 でも補完が必要なら true を返す
+ * - 通報状態は推測せず unknown にする
+ * - 戻り値: 変更があれば true
+ */
+function migrateStoreData_(db) {
+  if (!db || typeof db !== 'object') return false;
+  var changed = false;
+
+  if (!Array.isArray(db.approvals)) { db.approvals = []; changed = true; }
+  if (!Array.isArray(db.insurances)) { db.insurances = []; changed = true; }
+
+  var flights = Array.isArray(db.flights) ? db.flights : [];
+  flights.forEach(function (record) {
+    if (!record.planStatus) { record.planStatus = derivePlanStatus_(record); changed = true; }
+    if (!record.notificationStatus) { record.notificationStatus = NOTIFICATION_STATUS.UNKNOWN; changed = true; }
+    if (!record.logStatus) { record.logStatus = deriveLogStatus_(record); changed = true; }
+    if (typeof record.approvalId !== 'string') { record.approvalId = ''; changed = true; }
+    if (typeof record.approvalNumber !== 'string') { record.approvalNumber = ''; changed = true; }
+    if (typeof record.notifiedAt !== 'string') { record.notifiedAt = ''; changed = true; }
+    if (typeof record.notificationCancelledAt !== 'string') {
+      record.notificationCancelledAt = '';
+      changed = true;
+    }
+    if (!record.coverage) { record.coverage = normalizeCoverage(null); changed = true; }
+  });
+
+  if (Number(db.schemaVersion || 0) < SCHEMA_VERSION) {
+    db.schemaVersion = SCHEMA_VERSION;
+    changed = true;
+  }
+  return changed;
+}
+
 
 /** 中止理由の選択肢。並び順は中止ダイアログのラジオと一致させる。 */
 var ABORT_REASONS = ['天候・風速', '機体トラブル', '現地状況', '体調', 'その他'];
@@ -3332,27 +3475,39 @@ function isDemoMode() {
 }
 
 function mockLoad() {
+  var db = null;
   try {
     var raw = lsGet(LS.MOCK);
-    if (raw) return JSON.parse(raw);
+    if (raw) db = JSON.parse(raw);
   } catch (err) {
     // 壊れたデータは作り直す
   }
-  var seed = isDemoMode() ? mockSeed() : emptyStore();
-  mockSave(seed);
-  return seed;
+  if (!db) {
+    db = isDemoMode() ? mockSeed() : emptyStore();
+    // デモ用シードは schemaVersion を持たないため、初回も移行を通す（冪等）
+    migrateStoreData_(db);
+    mockSave(db);
+    return db;
+  }
+  // 段階A: 旧データを三層モデルへ移行する（冪等。schemaVersion < 2 のときだけ書き戻す）
+  if (migrateStoreData_(db)) mockSave(db);
+  return db;
 }
 
 /** 初回起動時の空ストア（本番はサンプルデータを入れない） */
 function emptyStore() {
   return {
-    next: { drone: 1, pilot: 1, flight: 1, inspection: 1 },
+    schemaVersion: SCHEMA_VERSION,
+    next: { drone: 1, pilot: 1, flight: 1, inspection: 1, approval: 1, insurance: 1 },
     drones: [],
     pilots: [],
     flights: [],
-    inspections: []
+    inspections: [],
+    approvals: [],
+    insurances: []
   };
 }
+
 
 function mockSave(db) {
   if (!lsSet(LS.MOCK, JSON.stringify(db))) {
@@ -3570,6 +3725,14 @@ function mockFlightItems(db, filter) {
       isPreFlightReady: isPreFlightReady(row),
       isCancelled: isCancelled(row),
       isCompleted: isCompletedFlight(row),
+      planStatus: row.planStatus || derivePlanStatus_(row),
+      logStatus: row.logStatus || deriveLogStatus_(row),
+      notificationStatus: normalizeNotificationStatus(row.notificationStatus),
+      isNotificationCancelled: isNotificationCancelled(row),
+      notifiedAt: row.notifiedAt || '',
+      notificationCancelledAt: row.notificationCancelledAt || '',
+      approvalId: row.approvalId || '',
+      approvalNumber: row.approvalNumber || '',
       abortReason: row.abortReason || '',
       abortMemo: row.abortMemo || '',
       abortedAt: row.abortedAt || '',
@@ -3670,7 +3833,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.5.0-local',
+    version: '1.6.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -3910,6 +4073,7 @@ function mockSaveFlight(payload) {
 
   var hasClearZone = !(f.hasClearZone === false || f.hasClearZone === 'なし' || f.hasClearZone === 'false');
   var droneMaster = db.drones.filter(function (d) { return d.droneId === f.droneId; })[0] || {};
+  var pilotMaster = db.pilots.filter(function (pl) { return pl.pilotId === f.pilotId; })[0] || {};
   var category = judgeCategoryLocal(flags, droneMaster.weightG, hasClearZone);
   var now = mockNow();
   var flightId = p.flightId || '';
@@ -3922,6 +4086,44 @@ function mockSaveFlight(payload) {
   if (existing && isCancelled(existing)) {
     throw new Error('中止した記録は完了保存できません。中止を取り消してから再開してください。');
   }
+
+  // 段階A: 三層モデルの状態（既存の status から導出し、通報状態は推測しない）
+  var planStatus = status === FLIGHT_STATUS.COMPLETED ? PLAN_STATUS.FLOWN : PLAN_STATUS.READY;
+  var logStatus = status === FLIGHT_STATUS.COMPLETED ? LOG_STATUS.COMPLETED : LOG_STATUS.READY;
+  var notificationStatus = existing
+    ? normalizeNotificationStatus(existing.notificationStatus)
+    : NOTIFICATION_STATUS.UNKNOWN;
+  var insuranceId = String(f.insuranceId || (existing && existing.insuranceId) || '');
+  var insuranceMaster = (db.insurances || []).filter(function (ins) {
+    return ins.insuranceId === insuranceId;
+  })[0] || {};
+
+  // マスタ変更後も過去レコードの整合性を保つためのスナップショット（端末内のみ・BFFへ送らない）
+  var pilotSnapshot = pilotMaster.pilotId ? {
+    pilotId: pilotMaster.pilotId,
+    name: pilotMaster.name || '',
+    licenseNo: pilotMaster.licenseNo || '',
+    licenseType: pilotMaster.licenseType || '',
+    licenseExpiry: pilotMaster.licenseExpiry || '',
+    licenseEndorsements: (pilotMaster.licenseEndorsements || []).slice()
+  } : ((existing && existing.pilotSnapshot) || null);
+  var droneSnapshot = droneMaster.droneId ? {
+    droneId: droneMaster.droneId,
+    modelName: droneMaster.modelName || '',
+    maker: droneMaster.maker || '',
+    weightG: Number(droneMaster.weightG || 0),
+    registrationNo: droneMaster.registrationNo || '',
+    serialNo: droneMaster.serialNo || '',
+    remoteIdConfigured: droneMaster.remoteIdConfigured === true,
+    registrationExpiry: droneMaster.registrationExpiry || ''
+  } : ((existing && existing.droneSnapshot) || null);
+  var insuranceSnapshot = insuranceMaster.insuranceId ? {
+    insuranceId: insuranceMaster.insuranceId,
+    company: insuranceMaster.company || '',
+    policyNo: insuranceMaster.policyNo || '',
+    validFrom: insuranceMaster.validFrom || '',
+    validTo: insuranceMaster.validTo || ''
+  } : ((existing && existing.insuranceSnapshot) || null);
 
   var safety = f.safetyEvent || {};
   var record = {
@@ -3950,6 +4152,25 @@ function mockSaveFlight(payload) {
       result: preInspection.result
     },
     completedAt: status === FLIGHT_STATUS.COMPLETED ? now : '',
+    // 三層モデル（段階A）
+    planStatus: planStatus,
+    logStatus: logStatus,
+    notificationStatus: notificationStatus,
+    notifiedAt: String(f.notifiedAt || (existing && existing.notifiedAt) || ''),
+    notificationCancelledAt: String(
+      f.notificationCancelledAt || (existing && existing.notificationCancelledAt) || ''
+    ),
+    approvalId: String(f.approvalId || (existing && existing.approvalId) || ''),
+    approvalNumber: String(f.approvalNumber || (existing && existing.approvalNumber) || ''),
+    coverage: normalizeCoverage(f.coverage || (existing && existing.coverage) || null),
+    applicationType: normalizeApplicationType(
+      f.applicationType || (existing && existing.applicationType) || ''
+    ),
+    manualType: normalizeManualType(f.manualType || (existing && existing.manualType) || ''),
+    insuranceId: insuranceId,
+    pilotSnapshot: pilotSnapshot,
+    droneSnapshot: droneSnapshot,
+    insuranceSnapshot: insuranceSnapshot,
     createdAt: existing ? existing.createdAt : now,
     updatedAt: now
   };
@@ -3998,6 +4219,20 @@ function mockSaveFlight(payload) {
     safetyEvent: record.safetyEvent,
     preflightSavedAt: record.preflightSavedAt,
     completedAt: record.completedAt,
+    // 三層モデル（BFF同期で使う。PIIは含めない）
+    planStatus: planStatus,
+    logStatus: logStatus,
+    notificationStatus: notificationStatus,
+    notifiedAt: record.notifiedAt || '',
+    notificationCancelledAt: record.notificationCancelledAt || '',
+    approvalId: record.approvalId || '',
+    approvalNumber: record.approvalNumber || '',
+    coverage: record.coverage || normalizeCoverage(null),
+    applicationType: record.applicationType || '',
+    manualType: record.manualType || '',
+    abortReason: record.abortReason || (existing && existing.abortReason) || '',
+    abortMemo: record.abortMemo || (existing && existing.abortMemo) || '',
+    abortedAt: record.abortedAt || (existing && existing.abortedAt) || '',
     drone: mockDecorate(db).filter(function (d) { return d.droneId === f.droneId; })[0] || null,
     message: message
   };
@@ -4016,6 +4251,8 @@ function mockSaveDrone(payload) {
     target.weightG = Number(p.weightG) || 0;
     target.registrationNo = String(p.registrationNo || '').toUpperCase();
     target.serialNo = p.serialNo || '';
+    target.remoteIdConfigured = p.remoteIdConfigured === true || p.remoteIdConfigured === 'true';
+    target.registrationExpiry = p.registrationExpiry || '';
     target.note = p.note || '';
     mockSave(db);
     return { ok: true, created: false, droneId: target.droneId, warnings: [], message: '機体情報を更新しました。' };
@@ -4038,6 +4275,8 @@ function mockSaveDrone(payload) {
     weightG: Number(p.weightG) || 0,
     registrationNo: String(p.registrationNo || '').toUpperCase(),
     serialNo: p.serialNo || '',
+    remoteIdConfigured: p.remoteIdConfigured === true || p.remoteIdConfigured === 'true',
+    registrationExpiry: p.registrationExpiry || '',
     note: p.note || ''
   });
   mockSave(db);
@@ -4075,6 +4314,112 @@ function mockSavePilot(payload) {
   db.pilots.push(created);
   mockSave(db);
   return { ok: true, created: true, pilotId: id, warnings: [], message: '操縦者を登録しました（' + id + '）。' };
+}
+
+/**
+ * 保険マスタを保存する（段階Aはデータ層のみ。UIは段階B以降）。
+ * 証券番号は端末内にのみ保存し、BFFへは送らない。
+ *
+ * @param {Object} payload {insuranceId, company, policyNo, validFrom, validTo}
+ * @return {Object} 保存結果
+ */
+function mockSaveInsurance(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  if (!p.company) throw new Error('保険会社名を入力してください。');
+  if (!p.policyNo) throw new Error('保険証券番号を入力してください。');
+
+  var next = db.next || {};
+  if (!next.insurance) next.insurance = 1;
+  db.next = next;
+  if (!Array.isArray(db.insurances)) db.insurances = [];
+
+  if (p.insuranceId) {
+    var target = db.insurances.filter(function (x) { return x.insuranceId === p.insuranceId; })[0];
+    if (!target) throw new Error('保険情報が見つかりません。');
+    target.company = p.company;
+    target.policyNo = String(p.policyNo);
+    target.validFrom = p.validFrom || '';
+    target.validTo = p.validTo || '';
+    target.updatedAt = mockNow();
+    mockSave(db);
+    return { ok: true, created: false, insuranceId: target.insuranceId };
+  }
+
+  var id = mockNextId(db, 'insurance', 'INSR-');
+  db.insurances.push({
+    insuranceId: id,
+    company: p.company,
+    policyNo: String(p.policyNo),
+    validFrom: p.validFrom || '',
+    validTo: p.validTo || '',
+    createdAt: mockNow(),
+    updatedAt: mockNow()
+  });
+  mockSave(db);
+  return { ok: true, created: true, insuranceId: id };
+}
+
+/**
+ * 許可・承認（Approval）マスタを保存する（段階Aはデータ層のみ。UIは段階B以降）。
+ * - applicationType: 場所特定なし包括 / 場所特定包括 / 個別（追加制約1）
+ * - manualType: 標準マニュアル01 / 02（併用不可。単一値で保持）
+ * - FlightPlan から approvalId で多対1に紐付ける（追加制約2）
+ *
+ * @param {Object} payload Approval の内容
+ * @return {Object} 保存結果
+ */
+function mockSaveApproval(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var applicationType = normalizeApplicationType(p.applicationType);
+  if (!applicationType) throw new Error('申請種別（場所特定なし包括／場所特定包括／個別）を選択してください。');
+  var manualType = normalizeManualType(p.manualType);
+  if (String(p.manualType || '') && !manualType) {
+    throw new Error('適用マニュアル区分は 01 または 02 のいずれかです（併用不可）。');
+  }
+
+  var next = db.next || {};
+  if (!next.approval) next.approval = 1;
+  db.next = next;
+  if (!Array.isArray(db.approvals)) db.approvals = [];
+
+  var fields = {
+    applicationType: applicationType,
+    manualType: manualType,
+    reviewStatus: String(p.reviewStatus || 'draft'),
+    applicationDate: p.applicationDate || '',
+    approvalNumber: String(p.approvalNumber || ''),
+    validFrom: p.validFrom || '',
+    validTo: p.validTo || '',
+    purpose: p.purpose || '',
+    airspace: p.airspace || '',
+    flightMethod: p.flightMethod || '',
+    routeSpecified: p.routeSpecified === true || p.routeSpecified === 'true',
+    locationName: p.locationName || '',
+    areaText: p.areaText || '',
+    droneIds: Array.isArray(p.droneIds) ? p.droneIds.slice() : [],
+    pilotIds: Array.isArray(p.pilotIds) ? p.pilotIds.slice() : [],
+    insuranceId: String(p.insuranceId || ''),
+    notes: p.notes || '',
+    updatedAt: mockNow()
+  };
+
+  if (p.approvalId) {
+    var target = db.approvals.filter(function (x) { return x.approvalId === p.approvalId; })[0];
+    if (!target) throw new Error('承認情報が見つかりません。');
+    Object.keys(fields).forEach(function (key) { target[key] = fields[key]; });
+    mockSave(db);
+    return { ok: true, created: false, approvalId: target.approvalId };
+  }
+
+  var id = mockNextId(db, 'approval', 'APR-');
+  var created = { approvalId: id };
+  Object.keys(fields).forEach(function (key) { created[key] = fields[key]; });
+  created.createdAt = mockNow();
+  db.approvals.push(created);
+  mockSave(db);
+  return { ok: true, created: true, approvalId: id };
 }
 
 function mockSaveInspectionRecord(payload) {
@@ -4130,6 +4475,14 @@ function mockCancelFlight(payload) {
   if (!isPreFlightReady(target)) throw new Error('飛行待機の記録だけ中止できます。');
 
   target.status = FLIGHT_STATUS.CANCELLED;
+  // 段階A: FlightPlan を中止にする。FlightLog は「既にある場合だけ」中止へ更新する
+  //（追加制約4の非対称: 新規の点検前中止では FlightLog を作らない）
+  target.planStatus = PLAN_STATUS.CANCELLED;
+  if (target.logStatus && target.logStatus !== LOG_STATUS.NONE) {
+    target.logStatus = LOG_STATUS.CANCELLED;
+  } else {
+    target.logStatus = LOG_STATUS.NONE;
+  }
   target.abortReason = info.reason;
   target.abortMemo = info.memo;
   target.abortedAt = info.at || mockNow();
@@ -4140,10 +4493,13 @@ function mockCancelFlight(payload) {
     ok: true,
     flightId: target.flightId,
     status: target.status,
+    planStatus: target.planStatus,
+    logStatus: target.logStatus,
+    notificationStatus: normalizeNotificationStatus(target.notificationStatus),
     abortReason: target.abortReason,
     abortMemo: target.abortMemo,
     abortedAt: target.abortedAt,
-    message: '飛行記録を中止にしました（' + target.flightId + '）。'
+    message: '飛行記録を中止にしました（' + target.flightId + '）。通報済みの場合はDIPSで通報を削除し、「通報取消済み」を記録してください。'
   };
 }
 
@@ -4164,6 +4520,9 @@ function mockRestoreFlight(payload) {
   if (!isCancelled(target)) throw new Error('中止の記録だけ取り消せます。');
 
   target.status = FLIGHT_STATUS.PRE_FLIGHT_READY;
+  // 追加制約5: FlightPlan は ready に戻す。既存 FlightLog は保持する
+  //（存在しない場合は、次の飛行前点検の保存で生成される）
+  target.planStatus = PLAN_STATUS.READY;
   target.updatedAt = mockNow();
   mockSave(db);
 
@@ -4171,9 +4530,45 @@ function mockRestoreFlight(payload) {
     ok: true,
     flightId: target.flightId,
     status: target.status,
+    planStatus: target.planStatus,
+    logStatus: target.logStatus || LOG_STATUS.NONE,
+    notificationStatus: normalizeNotificationStatus(target.notificationStatus),
     abortReason: target.abortReason || '',
     abortedAt: target.abortedAt || '',
     message: '中止を取り消しました（' + target.flightId + '）。飛行待機に戻しています。'
+  };
+}
+
+/**
+ * 通報済みの中止について、DIPSで通報を削除した後に「通報取消済み」を記録する。
+ * 飛行中止（FlightPlan=cancelled）とは別の状態として notificationStatus に保持する（追加制約3）。
+ *
+ * @param {Object} payload {flightId}
+ * @return {Object} 更新結果
+ */
+function mockMarkNotificationCancelled(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '');
+
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) throw new Error('対象の飛行記録が見つかりません: ' + flightId);
+  if (!isCancelled(target)) throw new Error('中止の記録だけ通報取消を記録できます。');
+
+  target.notificationStatus = NOTIFICATION_STATUS.NOTIFICATION_CANCELLED;
+  target.notificationCancelledAt = mockNow();
+  target.updatedAt = mockNow();
+  mockSave(db);
+
+  return {
+    ok: true,
+    flightId: target.flightId,
+    status: target.status,
+    planStatus: target.planStatus,
+    logStatus: target.logStatus || LOG_STATUS.NONE,
+    notificationStatus: target.notificationStatus,
+    notificationCancelledAt: target.notificationCancelledAt,
+    message: '通報取消済みを記録しました（' + target.flightId + '）。'
   };
 }
 
@@ -4185,9 +4580,12 @@ var MOCK = {
   saveFlightRecord: function (payload) { return mockSaveFlight(payload); },
   cancelFlight: function (payload) { return mockCancelFlight(payload); },
   restoreFlight: function (payload) { return mockRestoreFlight(payload); },
+  markNotificationCancelled: function (payload) { return mockMarkNotificationCancelled(payload); },
   saveInspection: function (payload) { return mockSaveInspectionRecord(payload); },
   saveDrone: function (payload) { return mockSaveDrone(payload); },
   savePilot: function (payload) { return mockSavePilot(payload); },
+  saveInsurance: function (payload) { return mockSaveInsurance(payload); },
+  saveApproval: function (payload) { return mockSaveApproval(payload); },
   buildDipsCsv: function (options) { return mockBuildDipsCsv(mockLoad(), options); },
   buildInspectionCsv: function (options) { return mockBuildInspectionCsv(mockLoad(), options); }
 };
@@ -5624,9 +6022,98 @@ function syncFlightRecordToBff(payload, res) {
       };
     }),
     preflight_saved_at: res.preflightSavedAt || '',
-    completed_at: res.completedAt || ''
+    completed_at: res.completedAt || '',
+    // 三層モデル（PIIは送らない: 技能証明番号・保険証券番号は含めない）
+    abort_reason: res.abortReason || '',
+    abort_memo: res.abortMemo || '',
+    aborted_at: res.abortedAt || '',
+    approval_id: res.approvalId || '',
+    approval_number: res.approvalNumber || '',
+    application_type: res.applicationType || '',
+    manual_type: res.manualType || '',
+    plan_status: res.planStatus || '',
+    notification_status: res.notificationStatus || '',
+    log_status: res.logStatus || '',
+    notified_at: res.notifiedAt || '',
+    notification_cancelled_at: res.notificationCancelledAt || ''
   };
 
+  return fetchJsonWithTimeout(bffApiUrl('/api/flight-records'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  }, 6000, 'BFF（飛行記録）').then(function (data) {
+    return !!(data && data.ok);
+  }).catch(function () {
+    return false;
+  });
+}
+
+/**
+ * 一覧アイテム（mockFlightItems の戻り値）から BFF 同期用ボディを組み立てる。
+ * PII（技能証明番号・保険証券番号・スナップショット）は含めない。
+ *
+ * @param {Object} item 飛行記録の表示アイテム
+ * @return {Object} /api/flight-records のリクエストボディ
+ */
+function buildFlightRecordSyncBody_(item) {
+  var f = item || {};
+  return {
+    flight_id: f.flightId,
+    status: f.status || FLIGHT_STATUS.COMPLETED,
+    date: f.date || '',
+    pilot_id: f.pilotId || '',
+    drone_id: f.droneId || '',
+    takeoff_place: f.takeoffPlace || '',
+    landing_place: f.landingPlace || '',
+    lat: (f.lat === null || f.lat === undefined || f.lat === '') ? null : Number(f.lat),
+    lng: (f.lng === null || f.lng === undefined || f.lng === '') ? null : Number(f.lng),
+    takeoff_time: f.takeoffTime || '',
+    landing_time: f.landingTime || '',
+    duration_min: Number(f.durationMin) || 0,
+    specific_flags: (f.specificFlags || []).slice(),
+    has_clear_zone: f.hasClearZone !== false,
+    category: f.category || '',
+    purpose: f.purpose || '',
+    safety_event: f.safetyEvent || 'なし',
+    inspections: (f.inspections || []).map(function (i) {
+      return {
+        type: i.type,
+        inspection_date: i.inspectionDate || '',
+        inspector: i.inspector || '',
+        result: i.result || '合格',
+        memo: i.memo || '',
+        items: i.items || {}
+      };
+    }),
+    preflight_saved_at: f.preflightSavedAt || '',
+    completed_at: f.completedAt || '',
+    abort_reason: f.abortReason || '',
+    abort_memo: f.abortMemo || '',
+    aborted_at: f.abortedAt || '',
+    approval_id: f.approvalId || '',
+    approval_number: f.approvalNumber || '',
+    plan_status: f.planStatus || '',
+    notification_status: f.notificationStatus || '',
+    log_status: f.logStatus || '',
+    notified_at: f.notifiedAt || '',
+    notification_cancelled_at: f.notificationCancelledAt || ''
+  };
+}
+
+/**
+ * 画面の最新データから 1 件を BFF へ再同期する（中止・取消・通報取消済みの反映用）。
+ * BFF が応答しない場合は false（ローカル保存は成立している）。
+ *
+ * @param {string} flightId 飛行ID
+ * @return {Promise<boolean>} 同期できたら true
+ */
+function syncFlightStatusToBff(flightId) {
+  var pool = (state.data.flights || []).concat(state.log.items || []);
+  var item = pool.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!item) return Promise.resolve(false);
+
+  var body = buildFlightRecordSyncBody_(item);
   return fetchJsonWithTimeout(bffApiUrl('/api/flight-records'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -5895,7 +6382,9 @@ function handleAbortSubmit(ev) {
     toast(detached
       ? '再開中の記録を中止しました。フォームは新しい記録として扱います。'
       : (res.message || '中止にしました。'), detached ? 'warn' : 'success');
-    return refreshAfterSave_();
+    return refreshAfterSave_().then(function () {
+      return syncFlightStatusToBff(flightId);
+    });
   }).catch(function (err) {
     toast(err.message || '中止に失敗しました。', 'error');
   }).then(function () {
@@ -5919,9 +6408,32 @@ function restoreFlightRecord(flightId) {
 
   callLocal('restoreFlight', { flightId: flightId }).then(function (res) {
     toast(res.message || '中止を取り消しました。', 'success');
-    return refreshAfterSave_();
+    return refreshAfterSave_().then(function () {
+      return syncFlightStatusToBff(flightId);
+    });
   }).catch(function (err) {
     toast(err.message || '中止の取り消しに失敗しました。', 'error');
+  });
+}
+
+/**
+ * 通報済みの中止について、DIPSで通報を削除した後に「通報取消済み」を記録する（最小UI）。
+ * FlightPlan は中止のまま保持し、notificationStatus だけを更新する。
+ */
+function markNotificationCancelled(flightId) {
+  var ok = window.confirm(
+    'DIPSで飛行計画の通報を削除したあと、「通報取消済み」として記録しますか？\n' +
+    '（中止の記録はそのまま保持し、通報状態だけを更新します）'
+  );
+  if (!ok) return;
+
+  callLocal('markNotificationCancelled', { flightId: flightId }).then(function (res) {
+    toast(res.message || '通報取消済みを記録しました。', 'success');
+    return refreshAfterSave_().then(function () {
+      return syncFlightStatusToBff(flightId);
+    });
+  }).catch(function (err) {
+    toast(err.message || '通報取消済みの記録に失敗しました。', 'error');
   });
 }
 
@@ -6232,6 +6744,9 @@ function flightCard(f) {
       chips += '<span class="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">' +
         esc(f.abortReason) + '</span>';
     }
+    if (f.isNotificationCancelled) {
+      chips += '<span class="rounded-full bg-indigo-100 px-2 py-0.5 text-sm font-bold text-indigo-700">通報取消済み</span>';
+    }
   }
   if (f.hasSafetyEvent) {
     chips += '<span class="rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-700">安全影響あり</span>';
@@ -6264,8 +6779,13 @@ function flightCard(f) {
       '<i class="fas fa-ban" aria-hidden="true"></i>中止にする</button>' +
       '</div>';
   } else if (f.isCancelled) {
-    actionButtons = '<button type="button" data-restore-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp mt-2 w-full">' +
-      '<i class="fas fa-rotate-left" aria-hidden="true"></i>中止を取り消す</button>';
+    actionButtons = '<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">' +
+      '<button type="button" data-restore-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp w-full">' +
+      '<i class="fas fa-rotate-left" aria-hidden="true"></i>中止を取り消す</button>' +
+      (f.isNotificationCancelled ? '' :
+        '<button type="button" data-notify-cancel-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp w-full">' +
+        '<i class="fas fa-bell-slash" aria-hidden="true"></i>通報取消済みにする</button>') +
+      '</div>';
   }
 
   var hasCoords = f.lat !== null && f.lat !== undefined && f.lng !== null && f.lng !== undefined;
@@ -6299,6 +6819,10 @@ function flightCard(f) {
     '<div class="mt-2 space-y-1 rounded-xl bg-slate-50 p-2.5 text-sm text-slate-600">' +
     '<p>飛行目的: ' + esc(f.purpose || '—') + '</p>' +
     '<p>状態: ' + (f.isCancelled ? '中止' : (f.isPreFlightReady ? '飛行待機（飛行前点検済）' : '完了')) + '</p>' +
+    '<p>通報状態: ' +
+      esc(NOTIFICATION_STATUS_LABELS[f.notificationStatus] || NOTIFICATION_STATUS_LABELS.unknown) +
+      (f.notificationCancelledAt ? '（' + esc(f.notificationCancelledAt) + '）' : '') + '</p>' +
+    (f.approvalNumber ? '<p>承認番号: ' + esc(f.approvalNumber) + '</p>' : '') +
     (f.isCancelled
       ? '<p>中止理由: ' + esc(f.abortReason || '—') + '</p>' +
         (f.abortMemo ? '<p>中止メモ: ' + esc(f.abortMemo) + '</p>' : '') +
@@ -10512,6 +11036,13 @@ function handleDelegatedClick(ev) {
   if (restoreBtn) {
     var restoreId = restoreBtn.getAttribute('data-restore-flight-id');
     if (restoreId) restoreFlightRecord(restoreId);
+    return;
+  }
+
+  var notifyCancelBtn = target.closest('[data-notify-cancel-flight-id]');
+  if (notifyCancelBtn) {
+    var notifyCancelId = notifyCancelBtn.getAttribute('data-notify-cancel-flight-id');
+    if (notifyCancelId) markNotificationCancelled(notifyCancelId);
     return;
   }
 
