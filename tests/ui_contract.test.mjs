@@ -286,3 +286,47 @@ test('特定飛行チップは該当箇所へ移動するだけで、チェッ�
   assert.ok(!/<input/.test(summarySpecific[0]), '#summary-specific に入力要素があります');
 });
 
+
+test('段階B: DIPS 転記モーダル・警告・コピー役割・PII非送信を固定する', () => {
+  assert.match(HTML, /<div id="modal-dips"/);
+  assert.match(JS, /var MODAL_IDS = \[[^\]]*'modal-dips'/);
+
+  // 日誌カードから開く。中止レコードは転記対象外（既存仕様を維持）
+  assert.match(JS, /data-dips-flight-id=/);
+  assert.match(JS, /if \(!f\.isCancelled\) \{[\s\S]{0,240}data-dips-flight-id/);
+
+  // 赤／黄の警告バナーと項目バッジ
+  assert.match(JS, /function renderDipsWarnings_/);
+  assert.match(JS, /DIPS転記前の警告: 赤/);
+  assert.match(JS, /function dipsBadgeHtml_/);
+
+  // コピー役割の分離（項目＝値のみ / ブロック・全体＝項目名: 値）
+  assert.match(JS, /data-dips-copy=/);
+  assert.match(JS, /data-dips-block-copy=/);
+  assert.match(JS, /function handleDipsCopyAll_/);
+  assert.match(HTML, /項目コピーは「値のみ」、ブロック／全体コピーは「項目名: 値」/);
+
+  // 未入力のプレースホルダーを誤って貼り付けない
+  assert.match(JS, /function dipsItemCopyValue\(value\) \{[\s\S]{0,200}isDipsValueEmpty_/);
+  assert.match(JS, /未入力のためコピーしません/);
+
+  // 計画名称30文字・日時 YYYY/MM/DD HH:MM
+  assert.match(JS, /function countPlanNameChars/);
+  assert.match(JS, /function formatDipsDateTime/);
+  assert.match(JS, /countPlanNameChars\(el\.value\)/);
+
+  // 通報語彙は段階Aの5値のみ（PMO追加制約: unnotified を使わない）
+  assert.ok(!/unnotified/.test(JS), 'unnotified がインラインJSに残っています');
+  assert.ok(!/unnotified/.test(HTML), 'unnotified が HTML に残っています');
+  assert.match(HTML, /<option value="pending">未通報<\/option>/);
+
+  // PII（技能証明番号・保険証券番号・連絡先）は BFF 同期bodyへ送らない
+  const sync = JS.match(/function buildFlightRecordSyncBody_\(item\) \{[\s\S]*?\n\}/);
+  assert.ok(sync, 'buildFlightRecordSyncBody_ がありません');
+  assert.ok(!/licenseNo|policyNo|contact/.test(sync[0]), '同期bodyにPIIが混ざっています');
+  assert.match(HTML, /この端末内だけ<\/strong>に保存し、BFF へは送信しません/);
+
+  // 地図作図UIは段階C（段階Bではテキスト最小版のみ）
+  assert.match(HTML, /地図上の作図UIは段階C/);
+});
+

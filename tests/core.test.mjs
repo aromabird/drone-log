@@ -59,7 +59,26 @@ const {
   buildAiChipLabel,
   trimAiChipTail_,
   buildDecisionSummary,
-  buildSpecificChips
+  buildSpecificChips,
+  DIPS_OPTION_MAP,
+  DIPS_REVIEW_LABEL,
+  DIPS_EMPTY_LABEL,
+  mapDipsLabel,
+  formatDipsDate,
+  formatDipsDateTime,
+  countPlanNameChars,
+  countBusinessDaysBetween,
+  parseDipsVertices,
+  normalizeDipsShape,
+  buildDipsShapeText,
+  evaluateApprovalCoverage,
+  isSpecificFlight,
+  buildApprovalSummary,
+  buildNotificationSummary,
+  buildDipsWarnings,
+  dipsWarningCounts,
+  dipsItemCopyValue,
+  buildDipsCopyText
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -671,5 +690,211 @@ test('migrateStoreData_: schemaVersion=2 でも旧形式レコードは補完す
   assert.equal(db.flights[0].logStatus, LOG_STATUS.READY);
   assert.equal(db.flights[0].notificationStatus, NOTIFICATION_STATUS.UNKNOWN);
   assert.equal(migrateStoreData_(db), false, '補完後は冪等');
+});
+
+/* ===== 段階B: DIPS 転記サマリー・警告（純粋ロジック） ===== */
+
+test('mapDipsLabel: 未マッピングは「要確認」、空値は空文字（unnotified は使わない）', () => {
+  assert.equal(mapDipsLabel('applicationType', 'individual'), '個別申請');
+  assert.equal(mapDipsLabel('manualType', '01'), '標準マニュアル01');
+  assert.equal(mapDipsLabel('notificationStatus', 'pending'), '未通報');
+  assert.equal(mapDipsLabel('purpose', '研究開発'), DIPS_REVIEW_LABEL);
+  assert.equal(mapDipsLabel('purpose', '未知の目的'), DIPS_REVIEW_LABEL);
+  assert.equal(mapDipsLabel('purpose', ''), '');
+  assert.ok(JSON.stringify(plain(DIPS_OPTION_MAP)).indexOf('unnotified') === -1,
+    '段階A確定の5値以外（unnotified）が対応表に混ざっています');
+});
+
+test('formatDipsDate / formatDipsDateTime: DIPS表記に揃える', () => {
+  assert.equal(formatDipsDate('2026-12-12'), '2026/12/12');
+  assert.equal(formatDipsDate('2026-1-2'), '');
+  assert.equal(formatDipsDateTime('2026-12-12', '9:05'), '2026/12/12 09:05');
+  assert.equal(formatDipsDateTime('2026-12-12', ''), '2026/12/12');
+  assert.equal(formatDipsDateTime('', '10:00'), '10:00');
+  assert.equal(formatDipsDateTime('2026-12-12', '25:00'), '2026/12/12');
+});
+
+test('countPlanNameChars: 30文字境界とコードポイント数', () => {
+  const ok = countPlanNameChars('あ'.repeat(30));
+  assert.equal(ok.length, 30);
+  assert.equal(ok.over, false);
+  assert.equal(ok.text, '30/30文字');
+  const over = countPlanNameChars('あ'.repeat(31));
+  assert.equal(over.over, true);
+  const emoji = countPlanNameChars('空撮🚁');
+  assert.equal(emoji.length, 3, '絵文字は1文字として数える（コードポイント）');
+});
+
+test('countBusinessDaysBetween: 土日のみ除外し、過去は負値', () => {
+  // 2026-12-11(金) → 12-14(月) は 1営業日
+  assert.equal(countBusinessDaysBetween('2026-12-11', '2026-12-14'), 1);
+  // 2026-12-11(金) → 12-18(金) は 5営業日
+  assert.equal(countBusinessDaysBetween('2026-12-11', '2026-12-18'), 5);
+  assert.equal(countBusinessDaysBetween('2026-12-14', '2026-12-11'), -1);
+  assert.equal(countBusinessDaysBetween('', '2026-12-14'), null);
+});
+
+test('normalizeDipsShape / buildDipsShapeText: 未設定と円・多角形を区別する', () => {
+  assert.equal(buildDipsShapeText(null), '未設定（段階Cの地図作図で設定できます）');
+  const circle = normalizeDipsShape({ type: 'circle', radiusM: '100' });
+  assert.equal(circle.type, 'circle');
+  assert.equal(circle.radiusM, 100);
+  assert.match(buildDipsShapeText(circle), /形状: 円/);
+  assert.match(buildDipsShapeText(circle), /半径: 100 m/);
+  assert.equal(normalizeDipsShape({ type: 'unknown' }).type, '');
+  const polygon = normalizeDipsShape({ type: 'polygon', vertices: [{ lat: 35.1, lng: 139.2 }] });
+  assert.match(buildDipsShapeText(polygon), /頂点（1点）/);
+});
+
+test('parseDipsVertices: 緯度経度の範囲外・不正行を捨てる', () => {
+  const list = parseDipsVertices('35.681236, 139.767125\n999, 139.0\nabc\n-33.86,151.20');
+  assert.equal(list.length, 2);
+  assert.equal(list[0].lat, 35.681236);
+  assert.equal(list[1].lng, 151.2);
+});
+
+test('evaluateApprovalCoverage: 期間・機体・操縦者で covered / out_of_range / unknown', () => {
+  const approval = {
+    validFrom: '2026-12-01', validTo: '2026-12-31',
+    droneIds: ['DRN-0001'], pilotIds: ['PLT-0001'],
+    purpose: '空撮、測量', insuranceId: 'INSR-0001'
+  };
+  const flight = {
+    date: '2026-12-12', droneId: 'DRN-0001', pilotId: 'PLT-0001',
+    purpose: '空撮', insuranceId: 'INSR-0001'
+  };
+  const covered = plain(evaluateApprovalCoverage(approval, flight, {}, {}, { validTo: '2027-01-01' }));
+  assert.equal(covered.overall, 'covered');
+  assert.equal(covered.periodOk, true);
+  assert.equal(covered.airspaceOk, null, '地理的な包含は判定しない');
+
+  const expired = plain(evaluateApprovalCoverage(approval, Object.assign({}, flight, { date: '2027-01-05' }), {}, {}, {}));
+  assert.equal(expired.overall, 'out_of_range');
+  assert.equal(expired.periodOk, false);
+
+  const none = plain(evaluateApprovalCoverage(null, flight, {}, {}, null));
+  assert.equal(none.overall, 'unknown');
+});
+
+test('buildApprovalSummary: STEP構成・カテゴリー・ローカルPII表示', () => {
+  const summary = buildApprovalSummary({
+    approval: {
+      applicationType: 'blanket_with_location', manualType: '02', approvalNumber: 'APR-1',
+      validFrom: '2026-12-01', validTo: '2026-12-31', purpose: '空撮', airspace: 'DID',
+      flightMethod: '夜間', locationName: '香取市', areaText: '半径100m',
+      droneIds: ['DRN-0001'], pilotIds: ['PLT-0001'], insuranceId: 'INSR-0001',
+      coordinationText: '河川管理者へ連絡済み', additionalStandardsText: '補助者2名'
+    },
+    flight: {
+      date: '2026-12-12', category: 'カテゴリーⅡB', specificFlags: ['DID（人口集中地区）'],
+      purpose: 'インフラ点検・保守', hasClearZone: true, takeoffTime: '09:00', landingTime: '10:00'
+    },
+    drone: { modelName: 'テスト機体', maker: 'テスト' },
+    pilot: {
+      name: 'テスト 太郎', licenseNo: 'JP1234567890', licenseType: '二等無人航空機操縦士',
+      licenseEndorsements: ['夜間飛行'], contact: '090-0000-0000'
+    },
+    insurance: { company: 'テスト保険', policyNo: 'POL-1', validTo: '2027-03-31' },
+    coverage: { overall: 'covered' }
+  });
+  assert.equal(summary.blocks.length, 6);
+  assert.deepEqual(plain(summary.blocks.map((b) => b.key)),
+    ['preregister', 'category', 'step1', 'step2', 'step3', 'step4']);
+  const items = summary.blocks.flatMap((b) => plain(b.items));
+  const byKey = (key) => items.filter((i) => i.key === key)[0];
+  assert.equal(byKey('licenseNo').value, 'JP1234567890');
+  assert.equal(byKey('policyNo').value, 'POL-1');
+  assert.equal(byKey('purpose').value, DIPS_REVIEW_LABEL, '未確認の目的は要確認');
+  assert.match(byKey('specific').value, /特定飛行/);
+});
+
+test('buildNotificationSummary: 日時表記・30文字カウント・形状テキスト', () => {
+  const summary = buildNotificationSummary({
+    approval: { approvalNumber: 'APR-1', validFrom: '2026-12-01', validTo: '2026-12-31' },
+    flight: {
+      date: '2026-12-12', takeoffTime: '9:05', landingTime: '10:00',
+      planName: '香取市 河川敷 空撮', shape: { type: 'circle', radiusM: 100 },
+      lat: 35.681236, lng: 139.767125, takeoffPlace: '香取市小見川', landingPlace: '香取市小見川',
+      purpose: '空撮', category: 'カテゴリーⅡB', specificFlags: ['DID（人口集中地区）']
+    },
+    drone: { modelName: 'テスト機体', registrationNo: 'JU1234567890', remoteIdConfigured: true },
+    pilot: { name: 'テスト 太郎', licenseNo: 'JP123', licenseType: '二等無人航空機操縦士' },
+    insurance: { company: 'テスト保険', validTo: '2027-03-31' }
+  });
+  const items = summary.blocks.flatMap((b) => plain(b.items));
+  const byKey = (key) => items.filter((i) => i.key === key)[0];
+  assert.equal(byKey('dateTimeFrom').value, '2026/12/12 09:05');
+  assert.equal(byKey('planNameCount').value, '10/30文字');
+  assert.match(byKey('shape').value, /半径: 100 m/);
+  assert.equal(byKey('remoteId').value, '設定済み');
+  assert.match(byKey('coordinates').value, /35\.681236, 139\.767125/);
+});
+
+test('buildDipsWarnings: 通報漏れ・中止＋通報済み・通報不要の矛盾・取消', () => {
+  const specific = {
+    flightId: 'FLT-1', date: '2026-12-30', category: 'カテゴリーⅡB',
+    specificFlags: ['DID（人口集中地区）'], purpose: '空撮', notificationStatus: 'pending',
+    planStatus: 'flown'
+  };
+  const base = { approval: null, coverage: null, today: '2026-12-12' };
+  const pending = buildDipsWarnings(Object.assign({}, base, { flight: specific }));
+  const pendingCodes = pending.map((w) => w.code);
+  assert.ok(pendingCodes.indexOf('not_notified') !== -1);
+  assert.ok(pendingCodes.indexOf('no_approval') !== -1);
+  assert.equal(pending[0].level, 'red', '赤を先頭に並べる');
+
+  const notifiedCancelled = buildDipsWarnings(Object.assign({}, base, {
+    flight: Object.assign({}, specific, {
+      planStatus: 'cancelled', notificationStatus: 'notified',
+      notifiedAt: '2026-12-10 10:00:00', updatedAt: '2026-12-09 09:00:00'
+    })
+  }));
+  assert.ok(notifiedCancelled.map((w) => w.code).indexOf('notified_cancelled') !== -1);
+
+  const conflict = buildDipsWarnings(Object.assign({}, base, {
+    flight: Object.assign({}, specific, { notificationStatus: 'not_required' })
+  }));
+  assert.ok(conflict.map((w) => w.code).indexOf('not_required_conflict') !== -1);
+
+  const cancelled = buildDipsWarnings(Object.assign({}, base, {
+    flight: Object.assign({}, specific, { notificationStatus: 'notification_cancelled' })
+  }));
+  assert.ok(cancelled.map((w) => w.code).indexOf('notification_cancelled') !== -1);
+
+  const all = JSON.stringify(pending.concat(notifiedCancelled, conflict, cancelled));
+  assert.ok(all.indexOf('unnotified') === -1, 'unnotified を警告コード・文言に使わない');
+  assert.deepEqual(plain(dipsWarningCounts(pending)), { red: 1, yellow: 2, total: 3 });
+});
+
+test('isSpecificFlight: カテゴリーⅠと非特定飛行だけ false', () => {
+  assert.equal(isSpecificFlight({ category: 'カテゴリーⅠ', specificFlags: [] }), false);
+  assert.equal(isSpecificFlight({ category: 'カテゴリーⅠ', specificFlags: ['非特定飛行'] }), false);
+  assert.equal(isSpecificFlight({ category: 'カテゴリーⅡB', specificFlags: [] }), true);
+  assert.equal(isSpecificFlight({ category: '', specificFlags: ['夜間'] }), true);
+});
+
+test('buildDipsCopyText / dipsItemCopyValue: 役割分離と未入力の誤ペースト対策', () => {
+  const blocks = [{
+    key: 'b1', title: '見出し', items: [
+      { key: 'a', label: '項目A', value: '値A', status: 'ok' },
+      { key: 'b', label: '項目B', value: '', status: 'empty' },
+      { key: 'c', label: '項目C', value: DIPS_REVIEW_LABEL, status: 'review' }
+    ]
+  }];
+  assert.equal(dipsItemCopyValue('値A'), '値A');
+  assert.equal(dipsItemCopyValue(''), '');
+  assert.equal(dipsItemCopyValue('—'), '');
+  assert.equal(dipsItemCopyValue(DIPS_EMPTY_LABEL), '');
+
+  const block = buildDipsCopyText(blocks, 'block');
+  assert.match(block, /\[見出し\]/);
+  assert.match(block, /項目A: 値A/);
+  assert.match(block, /項目B: （未入力）/);
+  assert.match(block, /項目C: 要確認/);
+
+  const all = buildDipsCopyText(blocks, 'all', { title: '申請用サマリー', generatedAt: '2026-12-12 10:00:00' });
+  assert.match(all, /DIPS転記用サマリー（申請用サマリー）/);
+  assert.match(all, /生成: 2026-12-12 10:00:00/);
+  assert.match(all, /DIPSへは送信しません/);
 });
 

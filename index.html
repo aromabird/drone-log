@@ -1669,6 +1669,167 @@
         </form>
       </div>
 
+      <!-- 承認マスタ（DIPS 申請・通報の前提） -->
+      <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+        <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-700 text-lg text-white">
+            <i class="fas fa-file-shield" aria-hidden="true"></i>
+          </span>
+          <div>
+            <p class="text-sm font-bold uppercase tracking-wider text-sky-700">Approval master</p>
+            <h2 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">承認マスタ</h2>
+          </div>
+        </div>
+
+        <p class="mt-3 text-sm leading-relaxed text-slate-500">
+          DIPS の許可・承認（包括／個別）を登録し、飛行計画に紐付けます。技能証明番号・保険証券番号・緊急連絡先は
+          <strong>この端末内だけ</strong>に保存し、BFF へは送信しません。
+        </p>
+
+        <div id="approval-list" class="mt-3 space-y-2"></div>
+
+        <form id="approval-form" class="mt-3 space-y-3" novalidate>
+          <input type="hidden" id="approval-id">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="field">
+              <label for="approval-application-type" class="block text-sm font-semibold text-slate-600">申請種別 <span class="text-rose-500">*</span></label>
+              <select id="approval-application-type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+                <option value="">未選択</option>
+                <option value="blanket_no_location">包括（場所特定なし）</option>
+                <option value="blanket_with_location">包括（場所特定あり）</option>
+                <option value="individual">個別</option>
+              </select>
+              <p class="err" data-error="approval-application-type"></p>
+            </div>
+            <div class="field">
+              <label for="approval-manual-type" class="block text-sm font-semibold text-slate-600">適用マニュアル</label>
+              <select id="approval-manual-type" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+                <option value="">未選択</option>
+                <option value="01">標準マニュアル01</option>
+                <option value="02">標準マニュアル02</option>
+              </select>
+              <p class="mt-1 text-xs text-slate-400">01 / 02 は併用できません。</p>
+            </div>
+            <div class="field">
+              <label for="approval-number" class="block text-sm font-semibold text-slate-600">承認番号</label>
+              <input id="approval-number" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-review-status" class="block text-sm font-semibold text-slate-600">審査状況</label>
+              <input id="approval-review-status" type="text" placeholder="例: 承認済み" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-valid-from" class="block text-sm font-semibold text-slate-600">有効期間（開始）</label>
+              <input id="approval-valid-from" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-valid-to" class="block text-sm font-semibold text-slate-600">有効期間（終了）</label>
+              <input id="approval-valid-to" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-purpose" class="block text-sm font-semibold text-slate-600">目的</label>
+              <input id="approval-purpose" type="text" placeholder="例: 空撮、測量" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-location-name" class="block text-sm font-semibold text-slate-600">場所名</label>
+              <input id="approval-location-name" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-airspace" class="block text-sm font-semibold text-slate-600">空域</label>
+              <input id="approval-airspace" type="text" placeholder="例: DID、空港周辺" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-flight-method" class="block text-sm font-semibold text-slate-600">飛行方法</label>
+              <input id="approval-flight-method" type="text" placeholder="例: 夜間、目視外" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+          </div>
+          <div class="field">
+            <label for="approval-area-text" class="block text-sm font-semibold text-slate-600">面積・範囲</label>
+            <input id="approval-area-text" type="text" placeholder="例: 半径100m、河川敷一帯" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <fieldset class="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <legend class="px-1 text-sm font-bold text-slate-600">対象機体</legend>
+              <div id="approval-drones" class="mt-1.5 space-y-1 text-sm"></div>
+            </fieldset>
+            <fieldset class="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <legend class="px-1 text-sm font-bold text-slate-600">対象操縦者</legend>
+              <div id="approval-pilots" class="mt-1.5 space-y-1 text-sm"></div>
+            </fieldset>
+            <div class="field">
+              <label for="approval-insurance" class="block text-sm font-semibold text-slate-600">保険</label>
+              <select id="approval-insurance" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="approval-coordination" class="block text-sm font-semibold text-slate-600">関係機関調整</label>
+            <textarea id="approval-coordination" rows="2" placeholder="例: 河川管理者へ □月□日 連絡済み" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"></textarea>
+          </div>
+          <div class="field">
+            <label for="approval-additional-standards" class="block text-sm font-semibold text-slate-600">追加基準</label>
+            <textarea id="approval-additional-standards" rows="2" placeholder="例: 補助者2名、第三者の立入禁止" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200"></textarea>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="field">
+              <label for="approval-emergency-contact" class="block text-sm font-semibold text-slate-600">緊急連絡先</label>
+              <input id="approval-emergency-contact" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+            <div class="field">
+              <label for="approval-notes" class="block text-sm font-semibold text-slate-600">備考</label>
+              <input id="approval-notes" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-200">
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" id="btn-approval-new" class="w-full min-h-[48px] rounded-xl border border-slate-300 px-4 py-3 text-base font-semibold text-slate-600 hover:bg-slate-50 sm:w-auto">新規入力に戻す</button>
+            <button type="submit" id="btn-save-approval" class="w-full min-h-[48px] rounded-xl bg-sky-700 px-4 py-3 text-base font-bold text-white hover:bg-sky-800 sm:flex-1">承認を保存</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 保険マスタ -->
+      <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+        <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-700 text-lg text-white">
+            <i class="fas fa-umbrella" aria-hidden="true"></i>
+          </span>
+          <div>
+            <p class="text-sm font-bold uppercase tracking-wider text-emerald-700">Insurance master</p>
+            <h2 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">保険マスタ</h2>
+          </div>
+        </div>
+
+        <div id="insurance-list" class="mt-3 space-y-2"></div>
+
+        <form id="insurance-form" class="mt-3 space-y-3" novalidate>
+          <input type="hidden" id="insurance-id">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="field">
+              <label for="insurance-company" class="block text-sm font-semibold text-slate-600">保険会社 <span class="text-rose-500">*</span></label>
+              <input id="insurance-company" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+              <p class="err" data-error="insurance-company"></p>
+            </div>
+            <div class="field">
+              <label for="insurance-policy-no" class="block text-sm font-semibold text-slate-600">保険証券番号 <span class="text-rose-500">*</span></label>
+              <input id="insurance-policy-no" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+              <p class="err" data-error="insurance-policy-no"></p>
+            </div>
+            <div class="field">
+              <label for="insurance-valid-from" class="block text-sm font-semibold text-slate-600">有効期間（開始）</label>
+              <input id="insurance-valid-from" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+            </div>
+            <div class="field">
+              <label for="insurance-valid-to" class="block text-sm font-semibold text-slate-600">有効期間（終了）</label>
+              <input id="insurance-valid-to" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" id="btn-insurance-new" class="w-full min-h-[48px] rounded-xl border border-slate-300 px-4 py-3 text-base font-semibold text-slate-600 hover:bg-slate-50 sm:w-auto">新規入力に戻す</button>
+            <button type="submit" id="btn-save-insurance" class="w-full min-h-[48px] rounded-xl bg-emerald-700 px-4 py-3 text-base font-bold text-white hover:bg-emerald-800 sm:flex-1">保険を保存</button>
+          </div>
+        </form>
+      </div>
+
+
       <!-- データの手動同期（バックアップ） -->
       <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
@@ -1711,7 +1872,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.6.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.7.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -1773,6 +1934,24 @@
           <label for="drone-weight" class="block text-sm font-semibold text-slate-600"><i class="fas fa-weight-hanging fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>重量(g)</label>
           <input id="drone-weight" type="number" min="0" max="1000000" inputmode="numeric" placeholder="920" class="num w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
         </div>
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="field">
+          <label for="drone-remote-id" class="block text-sm font-semibold text-slate-600"><i class="fas fa-tower-broadcast fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>リモートID</label>
+          <select id="drone-remote-id" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            <option value="false">未設定</option>
+            <option value="true">設定済み（内蔵または外部）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="drone-registration-expiry" class="block text-sm font-semibold text-slate-600"><i class="fas fa-calendar-days fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>登録有効期限</label>
+          <input id="drone-registration-expiry" type="date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+        </div>
+      </div>
+      <div class="field">
+        <label for="drone-max-flight" class="block text-sm font-semibold text-slate-600"><i class="fas fa-clock fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>最大飛行時間（分・諸元値）</label>
+        <input id="drone-max-flight" type="number" min="0" max="1440" inputmode="numeric" placeholder="例: 46" class="num w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+        <p class="mt-1 text-xs text-slate-400">DIPSの「最大飛行時間（諸元値）」に転記します。未入力は「要確認」になります。</p>
       </div>
       <div class="field">
         <label for="drone-reg" class="block text-sm font-semibold text-slate-600"><i class="fas fa-id-card fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>機体登録記号</label>
@@ -2032,6 +2211,130 @@
         <button type="submit" id="btn-abort-confirm" class="action-btn action-btn--save min-h-[48px] w-full" data-busy-label="保存中…">中止にする</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- ===================== DIPS 転記サマリー（申請用・通報用） ===================== -->
+<div id="modal-dips" class="fixed inset-0 z-[65] hidden items-end justify-center bg-slate-900/60" role="dialog" aria-modal="true" aria-labelledby="dips-title">
+  <div class="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5">
+      <div class="min-w-0">
+        <div class="mx-auto mb-1 h-1 w-9 rounded-full bg-slate-300"></div>
+        <h2 id="dips-title" class="text-base font-black text-slate-900">DIPS 転記サマリー</h2>
+        <p id="dips-target" class="truncate text-xs text-slate-500"></p>
+      </div>
+      <button type="button" data-close="modal-dips" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto px-3 py-2.5">
+      <div id="dips-warnings" role="alert" class="space-y-1.5"></div>
+      <div class="mt-2 flex gap-1.5">
+        <button type="button" data-dips-view="approval" class="dips-tab min-h-[44px] flex-1 rounded-xl bg-slate-900 px-3 text-sm font-bold text-white">申請用</button>
+        <button type="button" data-dips-view="notification" class="dips-tab min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-700">通報用</button>
+      </div>
+      <div id="dips-approval" class="mt-2 space-y-2"></div>
+      <div id="dips-notification" class="mt-2 hidden space-y-2"></div>
+
+      <details id="dips-plan-editor" class="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <summary class="text-sm font-bold text-slate-700">計画情報を編集（端末内のみ）</summary>
+        <form id="dips-plan-form" class="mt-2 space-y-2" novalidate>
+          <input type="hidden" id="dips-flight-id">
+          <div class="field">
+            <label for="dips-plan-name" class="block text-sm font-semibold text-slate-600">計画名称（30文字以内）</label>
+            <input id="dips-plan-name" type="text" maxlength="60" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            <p id="dips-plan-name-count" class="mt-1 text-xs font-semibold text-slate-500">0/30文字</p>
+          </div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="field">
+              <label for="dips-approval" class="block text-sm font-semibold text-slate-600">承認</label>
+              <select id="dips-approval-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></select>
+            </div>
+            <div class="field">
+              <label for="dips-insurance" class="block text-sm font-semibold text-slate-600">保険</label>
+              <select id="dips-insurance-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></select>
+            </div>
+            <div class="field">
+              <label for="dips-notification-status" class="block text-sm font-semibold text-slate-600">通報状態</label>
+              <select id="dips-notification-status" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                <option value="not_required">通報不要</option>
+                <option value="pending">未通報</option>
+                <option value="notified">通報済み</option>
+                <option value="unknown">通報状況不明</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dips-notified-at" class="block text-sm font-semibold text-slate-600">通報日時</label>
+              <input id="dips-notified-at" type="text" placeholder="YYYY-MM-DD HH:MM:SS" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            </div>
+          </div>
+          <fieldset class="rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
+            <legend class="px-1 text-xs font-bold text-slate-600">形状・飛行範囲（テキスト最小版）</legend>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div class="field">
+                <label for="dips-shape-type" class="block text-xs font-semibold text-slate-600">形状</label>
+                <select id="dips-shape-type" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
+                  <option value="">未設定</option>
+                  <option value="circle">円</option>
+                  <option value="polygon">多角形</option>
+                  <option value="route">経路（線）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="dips-shape-radius" class="block text-xs font-semibold text-slate-600">半径(m)</label>
+                <input id="dips-shape-radius" type="number" min="0" inputmode="numeric" class="num w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
+              </div>
+              <div class="field">
+                <label for="dips-shape-name" class="block text-xs font-semibold text-slate-600">保存名称</label>
+                <input id="dips-shape-name" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
+              </div>
+            </div>
+            <div class="field mt-2">
+              <label for="dips-shape-vertices" class="block text-xs font-semibold text-slate-600">頂点（1行1点: 緯度, 経度）</label>
+              <textarea id="dips-shape-vertices" rows="2" placeholder="35.681236, 139.767125" class="w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-sm"></textarea>
+            </div>
+            <div class="field mt-2">
+              <label for="dips-route-text" class="block text-xs font-semibold text-slate-600">経路メモ</label>
+              <input id="dips-route-text" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
+            </div>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">地図上の作図UIは段階Cです。ここでは座標・半径・経路をテキストで保持し、そのまま転記できます。</p>
+          </fieldset>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="field">
+              <label for="dips-plan-form-text" class="block text-sm font-semibold text-slate-600">飛行形態</label>
+              <input id="dips-plan-form-text" type="text" placeholder="例: 自動飛行、手動" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
+            </div>
+            <div class="field">
+              <label for="dips-altitude" class="block text-sm font-semibold text-slate-600">高度</label>
+              <input id="dips-altitude" type="text" placeholder="例: 地表から50m" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
+            </div>
+            <div class="field">
+              <label for="dips-speed" class="block text-sm font-semibold text-slate-600">速度</label>
+              <input id="dips-speed" type="text" placeholder="例: 5m/s" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
+            </div>
+            <div class="field">
+              <label for="dips-max-flight" class="block text-sm font-semibold text-slate-600">最大飛行時間（分）</label>
+              <input id="dips-max-flight" type="number" min="0" inputmode="numeric" class="num w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
+            </div>
+            <div class="field sm:col-span-2">
+              <label for="dips-emergency-contact" class="block text-sm font-semibold text-slate-600">緊急連絡先</label>
+              <input id="dips-emergency-contact" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" data-close="modal-dips" class="min-h-[48px] w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-semibold text-slate-600 sm:w-auto">閉じる</button>
+            <button type="submit" id="dips-plan-save" class="min-h-[48px] w-full rounded-xl bg-brand-600 px-4 py-3 text-base font-bold text-white hover:bg-brand-700 sm:flex-1">計画情報を保存</button>
+          </div>
+          <p class="text-xs leading-relaxed text-slate-500">技能証明番号・保険証券番号・緊急連絡先は端末内にのみ保存し、BFFへは送信しません。</p>
+
+        </form>
+      </details>
+      <p class="mt-2 rounded-xl bg-sky-50 p-2 text-xs leading-relaxed text-sky-900">DIPSへは送信しません。コピーしてDIPS画面へ転記してください。</p>
+    </div>
+    <div class="border-t border-slate-200 px-3 py-2">
+      <button type="button" id="dips-copy-all" class="action-btn action-btn--save min-h-[48px] w-full">全体コピー（控・確認用）</button>
+      <p class="mt-1 text-center text-xs leading-relaxed text-slate-500">項目コピーは「値のみ」、ブロック／全体コピーは「項目名: 値」です。</p>
+    </div>
   </div>
 </div>
 
@@ -2452,6 +2755,29 @@ function migrateStoreData_(db) {
       changed = true;
     }
     if (!record.coverage) { record.coverage = normalizeCoverage(null); changed = true; }
+    // 段階B: DIPS 転記用の計画情報（端末内のみ。BFF同期bodyには追加しない）
+    if (typeof record.planName !== 'string') { record.planName = ''; changed = true; }
+    if (typeof record.planForm !== 'string') { record.planForm = ''; changed = true; }
+    if (typeof record.emergencyContact !== 'string') { record.emergencyContact = ''; changed = true; }
+    if (typeof record.altitudeText !== 'string') { record.altitudeText = ''; changed = true; }
+    if (typeof record.speedText !== 'string') { record.speedText = ''; changed = true; }
+    if (!isFinite(Number(record.maxFlightMinutes)) || Number(record.maxFlightMinutes) < 0) {
+      record.maxFlightMinutes = 0;
+      changed = true;
+    }
+    if (!record.shape || typeof record.shape !== 'object') {
+      record.shape = normalizeDipsShape(null);
+      changed = true;
+    }
+  });
+
+  db.approvals.forEach(function (approval) {
+    if (!approval || typeof approval !== 'object') return;
+    ['coordinationText', 'additionalStandardsText', 'emergencyContact', 'notes'].forEach(function (key) {
+      if (typeof approval[key] !== 'string') { approval[key] = ''; changed = true; }
+    });
+    if (!Array.isArray(approval.droneIds)) { approval.droneIds = []; changed = true; }
+    if (!Array.isArray(approval.pilotIds)) { approval.pilotIds = []; changed = true; }
   });
 
   if (Number(db.schemaVersion || 0) < SCHEMA_VERSION) {
@@ -3167,6 +3493,709 @@ function buildSpecificChips(input) {
   };
 }
 
+/* ===== 段階B: DIPS 2.0 転記支援（選択肢対応表・整形・警告） =====
+ * ここも純粋ロジックのみ（DOM / localStorage 参照禁止）。
+ * DIPS 画面の文言は「正規ラベル」としてこの1か所に集約する。
+ * 一次資料で確認できていない区分は推測で埋めず '要確認' を返す。 */
+
+var DIPS_REVIEW_LABEL = '要確認';
+var DIPS_EMPTY_LABEL = '（未入力）';
+var DIPS_NOTICE = 'DIPSへは送信しません。コピーしてDIPS画面へ転記してください。';
+var DIPS_PLAN_NAME_LIMIT = 30;
+var DIPS_APPLICATION_LEAD_BUSINESS_DAYS = 10;
+
+var DIPS_OPTION_MAP = {
+  applicationType: {
+    blanket_no_location: '包括申請（場所の特定をしないもの）',
+    blanket_with_location: '包括申請（場所を特定するもの）',
+    individual: '個別申請'
+  },
+  manualType: { '01': '標準マニュアル01', '02': '標準マニュアル02' },
+  category: {
+    'カテゴリーⅠ': 'カテゴリーⅠ',
+    'カテゴリーⅡA': 'カテゴリーⅡA',
+    'カテゴリーⅡB': 'カテゴリーⅡB',
+    'カテゴリーⅢ': 'カテゴリーⅢ'
+  },
+  flags: {
+    'DID（人口集中地区）': 'DID（人口集中地区）の上空',
+    '空港周辺': '空港等の周辺空域',
+    '150m以上': '地表・水面から150m以上の空域',
+    '緊急用務空域': '緊急用務空域',
+    '夜間': '夜間飛行',
+    '目視外': '目視外飛行（VLOS外）',
+    '人・物件から30m未満': '人または物件から30m未満の飛行',
+    'イベント上空': 'イベント上空の飛行',
+    '危険物輸送': '危険物の輸送',
+    '物件投下': '物件の投下'
+  },
+  purpose: {
+    '空撮': '空撮',
+    '測量': '測量',
+    '農林水産業': '農薬散布・農林水産業',
+    '警備': '警備',
+    '報道取材': '報道取材',
+    '輸送・宅配': '物資輸送',
+    // 以下は DIPS 2.0 画面の選択肢を一次資料で確認できていないため「要確認」のままにする
+    'インフラ点検・保守': '要確認',
+    '設備メンテナンス': '要確認',
+    '環境調査': '要確認',
+    '研究開発': '要確認',
+    '訓練・練習': '要確認',
+    '趣味': '要確認',
+    'その他': '要確認'
+  },
+  licenseType: {
+    '一等無人航空機操縦士': '一等無人航空機操縦士',
+    '二等無人航空機操縦士': '二等無人航空機操縦士',
+    'なし': 'なし（資格不要の飛行か確認）'
+  },
+  endorsement: {
+    '目視外飛行': '目視外飛行の限定解除',
+    '夜間飛行': '夜間飛行の限定解除',
+    '25kg以上': '25kg以上の限定解除'
+  },
+  notificationStatus: {
+    not_required: '通報不要',
+    pending: '未通報',
+    notified: '通報済み',
+    notification_cancelled: '通報取消済み',
+    unknown: '通報状況不明'
+  }
+};
+
+/**
+ * DIPS 正規ラベルへ変換する。未マッピング・空値の扱いを1か所に固定する。
+ * @param {string} group DIPS_OPTION_MAP のキー
+ * @param {string} value D-log 内部値
+ * @return {string} 正規ラベル（空値は空文字、未マッピングは「要確認」）
+ */
+function mapDipsLabel(group, value) {
+  var table = DIPS_OPTION_MAP[group] || {};
+  var key = String(value === null || value === undefined ? '' : value).trim();
+  if (!key) return '';
+  var mapped = table[key];
+  return mapped === undefined ? DIPS_REVIEW_LABEL : mapped;
+}
+
+/** `YYYY-MM-DD` の日付部分を取り出す（不正は null） */
+function dipsParseIso_(value) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  if (!m) return null;
+  var y = Number(m[1]);
+  var mo = Number(m[2]);
+  var d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return { y: y, ymd: y + '-' + m[2] + '-' + m[3] };
+}
+
+function dipsPad2_(n) {
+  return (n < 10 ? '0' : '') + n;
+}
+
+/** DIPS の日付表記 `YYYY/MM/DD` */
+function formatDipsDate(value) {
+  var p = dipsParseIso_(value);
+  if (!p) return '';
+  var parts = p.ymd.split('-');
+  return parts[0] + '/' + parts[1] + '/' + parts[2];
+}
+
+/** `H:MM` / `HH:MM` を `HH:MM` に揃える（不正は空文字） */
+function normalizeDipsTime_(value) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(String(value || '').trim());
+  if (!m) return '';
+  var h = Number(m[1]);
+  var mi = Number(m[2]);
+  if (h > 23 || mi > 59) return '';
+  return dipsPad2_(h) + ':' + dipsPad2_(mi);
+}
+
+/** DIPS の日時表記 `YYYY/MM/DD HH:MM` */
+function formatDipsDateTime(date, time) {
+  var d = formatDipsDate(date);
+  var t = normalizeDipsTime_(time);
+  if (!d) return t;
+  return t ? d + ' ' + t : d;
+}
+
+/** 計画名称の文字数（コードポイント基準）と 30 文字判定 */
+function countPlanNameChars(name) {
+  var text = String(name === null || name === undefined ? '' : name).replace(/\s+/g, ' ').trim();
+  var length = Array.from(text).length;
+  return {
+    name: text,
+    length: length,
+    limit: DIPS_PLAN_NAME_LIMIT,
+    over: length > DIPS_PLAN_NAME_LIMIT,
+    text: length + '/' + DIPS_PLAN_NAME_LIMIT + '文字'
+  };
+}
+
+/**
+ * 営業日数（土日のみ除外）を数える。to が過去なら負値。
+ * 祝日は考慮しない（画面にも注記する）。
+ */
+function countBusinessDaysBetween(fromISO, toISO) {
+  var a = dipsParseIso_(fromISO);
+  var b = dipsParseIso_(toISO);
+  if (!a || !b) return null;
+  var pa = a.ymd.split('-').map(Number);
+  var pb = b.ymd.split('-').map(Number);
+  var start = Date.UTC(pa[0], pa[1] - 1, pa[2]);
+  var end = Date.UTC(pb[0], pb[1] - 1, pb[2]);
+  var sign = 1;
+  if (end < start) {
+    sign = -1;
+    var tmp = start;
+    start = end;
+    end = tmp;
+  }
+  var count = 0;
+  var cur = start;
+  var guard = 0;
+  while (cur < end && guard < 800) {
+    cur += 86400000;
+    guard += 1;
+    var w = new Date(cur).getUTCDay();
+    if (w !== 0 && w !== 6) count += 1;
+  }
+  return sign * count;
+}
+
+var DIPS_SHAPE_TYPES = { CIRCLE: 'circle', POLYGON: 'polygon', ROUTE: 'route' };
+var DIPS_SHAPE_LABELS = { circle: '円', polygon: '多角形', route: '経路（線）' };
+
+/** 座標テキスト（1行1点）を頂点配列へ。緯度経度の範囲外は捨てる。 */
+function parseDipsVertices(text) {
+  var out = [];
+  String(text || '').split(/\r?\n/).forEach(function (line) {
+    var m = /(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/.exec(line);
+    if (!m) return;
+    var lat = Number(m[1]);
+    var lng = Number(m[2]);
+    if (!isFinite(lat) || !isFinite(lng)) return;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+    out.push({ lat: lat, lng: lng });
+  });
+  return out;
+}
+
+function formatDipsVerticesText(vertices) {
+  return (Array.isArray(vertices) ? vertices : []).map(function (p) {
+    var lat = Number(p && p.lat);
+    var lng = Number(p && p.lng);
+    if (!isFinite(lat) || !isFinite(lng)) return '';
+    return lat.toFixed(6) + ', ' + lng.toFixed(6);
+  }).filter(Boolean).join('\n');
+}
+
+/** 形状データを正規化する（段階Bはテキスト保持のみ。作図UIは段階C） */
+function normalizeDipsShape(input) {
+  var s = input || {};
+  var allowed = [DIPS_SHAPE_TYPES.CIRCLE, DIPS_SHAPE_TYPES.POLYGON, DIPS_SHAPE_TYPES.ROUTE];
+  var type = allowed.indexOf(s.type) === -1 ? '' : s.type;
+  var radius = Number(s.radiusM);
+  if (!isFinite(radius) || radius < 0) radius = 0;
+  var vertices = Array.isArray(s.vertices) ? s.vertices.map(function (p) {
+    return { lat: Number(p && p.lat), lng: Number(p && p.lng) };
+  }).filter(function (p) {
+    return isFinite(p.lat) && isFinite(p.lng) && p.lat >= -90 && p.lat <= 90 &&
+      p.lng >= -180 && p.lng <= 180;
+  }) : [];
+  return {
+    type: type,
+    radiusM: radius,
+    vertices: vertices,
+    routeText: String(s.routeText || ''),
+    savedName: String(s.savedName || '')
+  };
+}
+
+function isDipsShapeEmpty(shape) {
+  var s = normalizeDipsShape(shape);
+  return !s.type && !s.radiusM && !s.vertices.length && !s.routeText && !s.savedName;
+}
+
+/** 形状の等幅テキスト最小版（段階Cの地図作図に先行するプレビュー） */
+function buildDipsShapeText(shape) {
+  var s = normalizeDipsShape(shape);
+  if (isDipsShapeEmpty(s)) return '未設定（段階Cの地図作図で設定できます）';
+  var lines = ['形状: ' + (DIPS_SHAPE_LABELS[s.type] || '要確認')];
+  if (s.savedName) lines.push('名称: ' + s.savedName);
+  if (s.type === DIPS_SHAPE_TYPES.CIRCLE) {
+    lines.push('半径: ' + (s.radiusM ? s.radiusM + ' m' : DIPS_EMPTY_LABEL));
+  }
+  if (s.vertices.length) {
+    lines.push('頂点（' + s.vertices.length + '点）:');
+    lines.push(formatDipsVerticesText(s.vertices));
+  } else if (s.type === DIPS_SHAPE_TYPES.POLYGON || s.type === DIPS_SHAPE_TYPES.ROUTE) {
+    lines.push('頂点: ' + DIPS_EMPTY_LABEL);
+  }
+  if (s.routeText) lines.push('経路: ' + s.routeText);
+  return lines.join('\n');
+}
+
+/**
+ * 承認（Approval）が計画をカバーしているかを機械的に判定する。
+ * 期間・対象機体・対象操縦者・目的・保険は判定し、空域・飛行方法・場所/経路の
+ * 地理的な包含は座標データが揃うまで判定しない（null = 要確認）。
+ */
+function evaluateApprovalCoverage(approval, flight, drone, pilot, insurance) {
+  var a = approval || null;
+  var f = flight || {};
+  var d = drone || {};
+  var p = pilot || {};
+  var ins = insurance || {};
+  var out = normalizeCoverage(null);
+  out.notes = [];
+  if (!a) {
+    out.notes.push('承認が選択されていません。');
+    out.insuranceOk = null;
+    return out;
+  }
+
+  var date = f.date || '';
+  var periodOk = null;
+  if (a.validFrom && a.validTo && date) {
+    periodOk = date >= a.validFrom && date <= a.validTo;
+  } else if (!a.validFrom && !a.validTo) {
+    out.notes.push('承認の有効期間が未入力です。');
+  } else {
+    out.notes.push('承認の有効期間または飛行日が不足しています。');
+  }
+  if (periodOk === false) out.notes.push('飛行日が承認の有効期間外です。');
+
+  function includesId(list, id) {
+    if (!Array.isArray(list) || !list.length || !id) return null;
+    return list.indexOf(id) !== -1;
+  }
+
+  var flightDroneId = f.droneId || d.droneId || '';
+  var flightPilotId = f.pilotId || p.pilotId || '';
+  var aircraftOk = includesId(a.droneIds, flightDroneId);
+  if (aircraftOk === null) out.notes.push('承認の対象機体が未指定です（全機体対象かを確認してください）。');
+  if (aircraftOk === false) out.notes.push('選択した機体が承認の対象機体に含まれていません。');
+
+  var pilotOk = includesId(a.pilotIds, flightPilotId);
+  if (pilotOk === null) out.notes.push('承認の対象操縦者が未指定です（全操縦者対象かを確認してください）。');
+  if (pilotOk === false) out.notes.push('選択した操縦者が承認の対象操縦者に含まれていません。');
+
+  var purposeOk = null;
+  if (a.purpose && f.purpose) purposeOk = a.purpose.indexOf(f.purpose) !== -1;
+  else if (!a.purpose) out.notes.push('承認の目的が未入力です。');
+  if (purposeOk === false) out.notes.push('飛行目的が承認の目的に含まれていません。');
+
+  var flightInsuranceId = f.insuranceId || '';
+  var insuranceOk = null;
+  if (a.insuranceId && flightInsuranceId) insuranceOk = a.insuranceId === flightInsuranceId;
+  else if (!flightInsuranceId) out.notes.push('飛行記録に保険が紐付いていません。');
+  if (insuranceOk === false) out.notes.push('承認の保険と飛行記録の保険が一致していません。');
+  if (a.insuranceId && ins.validTo && date && date > ins.validTo) {
+    out.notes.push('保険の有効期限が飛行日より前に切れています。');
+    insuranceOk = false;
+  }
+
+  out.periodOk = periodOk;
+  out.aircraftOk = aircraftOk;
+  out.pilotOk = pilotOk;
+  out.purposeOk = purposeOk;
+  out.airspaceOk = null;
+  out.methodOk = null;
+  out.insuranceOk = insuranceOk;
+  out.notes.push('空域・飛行方法・場所/経路の地理的な包含は、座標・範囲データが揃うまで自動判定しません（要確認）。');
+
+  var anyFalse = [periodOk, aircraftOk, pilotOk, purposeOk, insuranceOk].some(function (v) {
+    return v === false;
+  });
+  var allTrue = periodOk === true && aircraftOk === true && pilotOk === true && purposeOk !== false;
+  out.overall = anyFalse ? 'out_of_range' : (allTrue ? 'covered' : 'unknown');
+  return out;
+}
+
+/** 転記サマリーの1項目（空値・要確認を状態として持つ） */
+function dipsItem_(key, label, value, options) {
+  var text = value === null || value === undefined ? '' : String(value).trim();
+  var status = 'ok';
+  if (!text) status = 'empty';
+  else if (text === DIPS_REVIEW_LABEL) status = 'review';
+  return {
+    key: key,
+    label: label,
+    value: text,
+    status: status,
+    mono: !!(options && options.mono)
+  };
+}
+
+function dipsBlock_(key, title, items) {
+  return { key: key, title: title, items: items };
+}
+
+/** 特定飛行か（カテゴリーⅠ以外、または特定飛行フラグあり） */
+function isSpecificFlight(flight) {
+  var f = flight || {};
+  var flags = Array.isArray(f.specificFlags) ? f.specificFlags.filter(function (v) {
+    return v && v !== '非特定飛行';
+  }) : [];
+  if (flags.length) return true;
+  var category = String(f.category || '');
+  return !!category && category !== 'カテゴリーⅠ';
+}
+
+/** 内部値の配列を DIPS 正規ラベルの1行にまとめる */
+function dipsMappedList_(group, values) {
+  var seen = {};
+  return (Array.isArray(values) ? values : []).map(function (v) {
+    return mapDipsLabel(group, v);
+  }).filter(function (v) {
+    if (!v || seen[v]) return false;
+    seen[v] = true;
+    return true;
+  }).join('、');
+}
+
+function dipsMinutesText_(minutes) {
+  var n = Number(minutes);
+  return isFinite(n) && n > 0 ? n + '分' : '';
+}
+
+/**
+ * 申請用サマリー（DIPS の STEP 構成に準拠）。
+ * @param {Object} input {approval, flight, drone, pilot, insurance, coverage}
+ * @return {Object} {key, title, blocks}
+ */
+function buildApprovalSummary(input) {
+  var i = input || {};
+  var a = i.approval || null;
+  var f = i.flight || {};
+  var d = i.drone || {};
+  var p = i.pilot || {};
+  var ins = i.insurance || null;
+  var coverage = i.coverage || normalizeCoverage(null);
+  var specific = isSpecificFlight(f);
+  var flags = Array.isArray(f.specificFlags) ? f.specificFlags.filter(function (v) {
+    return v && v !== '非特定飛行';
+  }) : [];
+  var restrictions = flags.length ? dipsMappedList_('flags', flags) : '非特定飛行（該当なし）';
+  var manual = a ? mapDipsLabel('manualType', a.manualType) : '';
+  var endorsements = dipsMappedList_('endorsement', p.licenseEndorsements);
+
+  return {
+    key: 'approval',
+    title: '申請用サマリー',
+    blocks: [
+      dipsBlock_('preregister', '事前登録・前提確認', [
+        dipsItem_('approvalNumber', '承認番号', a ? a.approvalNumber : ''),
+        dipsItem_('applicationType', '申請種別', a ? mapDipsLabel('applicationType', a.applicationType) : ''),
+        dipsItem_('manualType', '適用マニュアル', a ? manual : ''),
+        dipsItem_('reviewStatus', '審査状況', a ? a.reviewStatus : ''),
+        dipsItem_('applicationDate', '申請日', a ? a.applicationDate : ''),
+        dipsItem_('validPeriod', '有効期間', a && a.validFrom && a.validTo
+          ? formatDipsDate(a.validFrom) + ' 〜 ' + formatDipsDate(a.validTo) : ''),
+        dipsItem_('insurance', '保険', ins && ins.company
+          ? ins.company + '（有効期限 ' + (ins.validTo ? formatDipsDate(ins.validTo) : '未入力') + '）' : ''),
+        dipsItem_('insuranceValidity', '保険有効期限', ins ? formatDipsDate(ins.validTo) : '')
+      ]),
+      dipsBlock_('category', '簡易カテゴリー判定・非特定飛行との区別', [
+        dipsItem_('category', 'カテゴリー', f.category || ''),
+        dipsItem_('specific', '特定飛行との区別', specific
+          ? '特定飛行（許可・承認および飛行計画の通報が必要）'
+          : '非特定飛行（許可・承認は不要。通報は任意）'),
+        dipsItem_('restrictions', '該当する飛行（空域・方法）', restrictions),
+        dipsItem_('clearZone', '立入管理措置', f.hasClearZone === false ? '講じない' : '講じる'),
+        dipsItem_('coverage', '承認カバー判定', coverage && coverage.overall === 'covered' ? '期間・機体・操縦者で一致'
+          : coverage && coverage.overall === 'out_of_range' ? 'カバー範囲外（要対応）' : '要確認')
+      ]),
+      dipsBlock_('step1', 'STEP1 飛行概要', [
+        dipsItem_('purpose', '飛行目的', f.purpose ? mapDipsLabel('purpose', f.purpose) : ''),
+        dipsItem_('planForm', '飛行形態', f.planForm || ''),
+        dipsItem_('period', '飛行期間', a && a.validFrom && a.validTo
+          ? formatDipsDate(a.validFrom) + ' 〜 ' + formatDipsDate(a.validTo) : ''),
+        dipsItem_('flightDate', '飛行年月日', formatDipsDate(f.date)),
+        dipsItem_('timeRange', '時間帯', f.takeoffTime || f.landingTime
+          ? (formatDipsDateTime(f.date, f.takeoffTime) + ' 〜 ' + formatDipsDateTime(f.date, f.landingTime)) : ''),
+        dipsItem_('locationName', '場所名', a ? a.locationName : ''),
+        dipsItem_('areaText', '面積・範囲', a ? a.areaText : '')
+      ]),
+      dipsBlock_('step2', 'STEP2 飛行詳細', [
+        dipsItem_('airspace', '空域', a && a.airspace ? a.airspace : (flags.length ? restrictions : '')),
+        dipsItem_('flightMethod', '飛行方法', a && a.flightMethod ? a.flightMethod : (endorsements ? endorsements : '')),
+        dipsItem_('altitude', '高度', f.altitudeText || DIPS_REVIEW_LABEL),
+        dipsItem_('speed', '速度', f.speedText || DIPS_REVIEW_LABEL),
+        dipsItem_('maxFlightMinutes', '最大飛行時間（諸元値）', dipsMinutesText_(f.maxFlightMinutes || d.maxFlightMinutes)),
+        dipsItem_('coordination', '関係機関調整', a ? a.coordinationText : ''),
+        dipsItem_('additionalStandards', '追加基準', a ? a.additionalStandardsText : '')
+      ]),
+      dipsBlock_('step3', 'STEP3 機体・操縦者', [
+        dipsItem_('registrationNo', '機体登録記号', f.registrationNo || d.registrationNo || '', { mono: true }),
+        dipsItem_('droneName', '機種名', (f.droneName || d.modelName || '') +
+          (d.maker ? '（' + d.maker + '）' : '')),
+        dipsItem_('remoteId', 'リモートID', d.remoteIdConfigured === true ? '設定済み' : '未設定（要確認）'),
+        dipsItem_('pilotName', '操縦者氏名', f.pilotName || p.name || ''),
+        dipsItem_('licenseNo', '技能証明申請者番号', p.licenseNo || '', { mono: true }),
+        dipsItem_('licenseType', '資格区分', mapDipsLabel('licenseType', p.licenseType)),
+        dipsItem_('endorsements', '限定解除', endorsements || 'なし'),
+        dipsItem_('licenseExpiry', '技能証明の有効期限', formatDipsDate(p.licenseExpiry)),
+        dipsItem_('insuranceCompany', '保険会社', ins ? ins.company : ''),
+        dipsItem_('policyNo', '保険証券番号', ins ? ins.policyNo : '', { mono: true }),
+        dipsItem_('insuranceValidTo', '保険有効期限', ins ? formatDipsDate(ins.validTo) : '')
+      ]),
+      dipsBlock_('step4', 'STEP4 その他詳細', [
+        dipsItem_('emergencyContact', '緊急連絡先', f.emergencyContact || (a ? a.emergencyContact : '')),
+        dipsItem_('pilotContact', '操縦者の連絡先', p.contact || ''),
+        dipsItem_('notes', '備考', a ? a.notes : ''),
+        dipsItem_('notice', '注意', DIPS_NOTICE)
+      ])
+    ]
+  };
+}
+
+/**
+ * 通報用サマリー（DIPS の飛行計画通報の構成に準拠）。
+ * @param {Object} input {approval, flight, drone, pilot, insurance, coverage}
+ * @return {Object} {key, title, blocks}
+ */
+function buildNotificationSummary(input) {
+  var i = input || {};
+  var a = i.approval || null;
+  var f = i.flight || {};
+  var d = i.drone || {};
+  var p = i.pilot || {};
+  var ins = i.insurance || null;
+  var coverage = i.coverage || normalizeCoverage(null);
+  var plan = countPlanNameChars(f.planName);
+  var coords = '';
+  if (f.lat !== null && f.lat !== undefined && f.lng !== null && f.lng !== undefined &&
+      f.lat !== '' && f.lng !== '') {
+    coords = Number(f.lat).toFixed(6) + ', ' + Number(f.lng).toFixed(6);
+  }
+  var mapUrl = coords ? 'https://www.google.com/maps?q=' + encodeURIComponent(coords) : '';
+  var endorsements = dipsMappedList_('endorsement', p.licenseEndorsements);
+  var flags = Array.isArray(f.specificFlags) ? f.specificFlags.filter(function (v) {
+    return v && v !== '非特定飛行';
+  }) : [];
+
+  return {
+    key: 'notification',
+    title: '通報用サマリー',
+    blocks: [
+      dipsBlock_('permit', '許可番号連携', [
+        dipsItem_('approvalNumber', '承認番号', a ? a.approvalNumber : '', { mono: true }),
+        dipsItem_('applicationType', '申請種別', a ? mapDipsLabel('applicationType', a.applicationType) : ''),
+        dipsItem_('manualType', '適用マニュアル', a ? mapDipsLabel('manualType', a.manualType) : ''),
+        dipsItem_('validPeriod', '有効期間', a && a.validFrom && a.validTo
+          ? formatDipsDate(a.validFrom) + ' 〜 ' + formatDipsDate(a.validTo) : ''),
+        dipsItem_('coverage', '承認カバー判定', coverage && coverage.overall === 'covered' ? '一致'
+          : coverage && coverage.overall === 'out_of_range' ? 'カバー範囲外（要対応）' : '要確認')
+      ]),
+      dipsBlock_('plan', '飛行計画情報', [
+        dipsItem_('planName', '計画名称', plan.name, { mono: true }),
+        dipsItem_('planNameCount', '計画名称の文字数', plan.text + (plan.over ? '（超過）' : '')),
+        dipsItem_('dateTimeFrom', '飛行日時（開始）', formatDipsDateTime(f.date, f.takeoffTime), { mono: true }),
+        dipsItem_('dateTimeTo', '飛行日時（終了）', formatDipsDateTime(f.date, f.landingTime), { mono: true }),
+        dipsItem_('purpose', '飛行目的', f.purpose ? mapDipsLabel('purpose', f.purpose) : ''),
+        dipsItem_('airspace', '空域', a && a.airspace ? a.airspace : (flags.length ? dipsMappedList_('flags', flags) : '')),
+        dipsItem_('flightMethod', '飛行方法', a && a.flightMethod ? a.flightMethod
+          : (flags.length ? dipsMappedList_('flags', flags) : '')),
+        dipsItem_('departure', '出発地', f.takeoffPlace || ''),
+        dipsItem_('destination', '目的地', f.landingPlace || f.takeoffPlace || ''),
+        dipsItem_('duration', '所要時間', dipsMinutesText_(f.durationMin)),
+        dipsItem_('altitude', '高度', f.altitudeText || DIPS_REVIEW_LABEL),
+        dipsItem_('speed', '速度', f.speedText || DIPS_REVIEW_LABEL),
+        dipsItem_('maxFlightMinutes', '最大飛行時間（諸元値）', dipsMinutesText_(f.maxFlightMinutes || d.maxFlightMinutes))
+      ]),
+      dipsBlock_('aircraft', '機体・操縦者', [
+        dipsItem_('registrationNo', '機体登録記号', f.registrationNo || d.registrationNo || '', { mono: true }),
+        dipsItem_('droneName', '機種名', (f.droneName || d.modelName || '') +
+          (d.maker ? '（' + d.maker + '）' : '')),
+        dipsItem_('remoteId', 'リモートID', d.remoteIdConfigured === true ? '設定済み' : '未設定（要確認）'),
+        dipsItem_('pilotName', '操縦者氏名', f.pilotName || p.name || ''),
+        dipsItem_('licenseNo', '技能証明申請者番号', p.licenseNo || '', { mono: true }),
+        dipsItem_('licenseType', '資格区分', mapDipsLabel('licenseType', p.licenseType)),
+        dipsItem_('endorsements', '限定解除', endorsements || 'なし')
+      ]),
+      dipsBlock_('safety', '安全措置・保険', [
+        dipsItem_('clearZone', '立入管理措置', f.hasClearZone === false ? '講じない' : '講じる'),
+        dipsItem_('coordination', '関係機関調整', a ? a.coordinationText : ''),
+        dipsItem_('additionalStandards', '追加基準', a ? a.additionalStandardsText : ''),
+        dipsItem_('insurance', '保険', ins ? ins.company + '（' + (ins.validTo ? formatDipsDate(ins.validTo) + ' まで' : '期限未入力') + '）' : ''),
+        dipsItem_('policyNo', '保険証券番号', ins ? ins.policyNo : '', { mono: true }),
+        dipsItem_('emergencyContact', '緊急連絡先', f.emergencyContact || (a ? a.emergencyContact : '') || p.contact || '')
+      ]),
+      dipsBlock_('map', '地図・飛行範囲', [
+        dipsItem_('coordinates', '緯度・経度', coords, { mono: true }),
+        dipsItem_('mapUrl', '地図URL', mapUrl, { mono: true }),
+        dipsItem_('shape', '形状（テキスト最小版）', buildDipsShapeText(f.shape), { mono: true })
+      ])
+    ]
+  };
+}
+
+/** （未入力）項目の件数を数える（notice 行は除外） */
+function countDipsEmpty(blocks) {
+  var count = 0;
+  (Array.isArray(blocks) ? blocks : []).forEach(function (block) {
+    (block && block.items || []).forEach(function (item) {
+      if (!item || item.key === 'notice') return;
+      if (item.status === 'empty') count += 1;
+    });
+  });
+  return count;
+}
+
+/** 空値（コピー不可）判定 */
+function isDipsValueEmpty_(value) {
+  var v = String(value === null || value === undefined ? '' : value).trim();
+  return !v || v === DIPS_EMPTY_LABEL || v === '—' || v === '未設定';
+}
+
+/** 項目コピー用の値（空値は空文字を返し、呼び出し側でコピーを止める） */
+function dipsItemCopyValue(value) {
+  return isDipsValueEmpty_(value) ? '' : String(value).trim();
+}
+
+/**
+ * ブロック／全体コピー用の `項目名: 値` テキスト。
+ * @param {Array} blocks サマリーのブロック配列
+ * @param {string} mode 'block' または 'all'
+ * @param {Object} [options] {title, generatedAt}
+ * @return {string} 等幅テキスト
+ */
+function buildDipsCopyText(blocks, mode, options) {
+  var list = Array.isArray(blocks) ? blocks : [];
+  var o = options || {};
+  var lines = [];
+  if (mode === 'all') {
+    lines.push('DIPS転記用サマリー（' + String(o.title || '') + '）');
+    if (o.generatedAt) lines.push('生成: ' + o.generatedAt);
+    lines.push('※' + DIPS_NOTICE);
+    lines.push('');
+  }
+  list.forEach(function (block) {
+    if (!block) return;
+    lines.push('[' + block.title + ']');
+    (block.items || []).forEach(function (item) {
+      if (!item) return;
+      var value = isDipsValueEmpty_(item.value) ? DIPS_EMPTY_LABEL : item.value;
+      lines.push(item.label + ': ' + value);
+    });
+    lines.push('');
+  });
+  return lines.join('\n').replace(/\n+$/, '\n');
+}
+
+/** 赤／黄の件数（バナー・バッジ用） */
+function dipsWarningCounts(warnings) {
+  var red = 0;
+  var yellow = 0;
+  (Array.isArray(warnings) ? warnings : []).forEach(function (w) {
+    if (!w) return;
+    if (w.level === 'red') red += 1;
+    else if (w.level === 'yellow') yellow += 1;
+  });
+  return { red: red, yellow: yellow, total: red + yellow };
+}
+
+/**
+ * DIPS 転記前の警告（赤＝重大・要対応 / 黄＝注意・確認推奨）。
+ * 通報状態は PMO 制約の5値（not_required / pending / notified /
+ * notification_cancelled / unknown）だけを使う。
+ */
+function buildDipsWarnings(input) {
+  var i = input || {};
+  var f = i.flight || {};
+  var a = i.approval || null;
+  var coverage = i.coverage || null;
+  var today = i.today || '';
+  var warnings = [];
+
+  function add(level, code, title, detail) {
+    warnings.push({ level: level, code: code, title: title, detail: detail || '' });
+  }
+
+  if (!f.date) {
+    add('yellow', 'no_date', '飛行日が未設定です', '申請・通報の期限判定ができません。');
+  } else {
+    var lead = countBusinessDaysBetween(today, f.date);
+    if (lead === null) {
+      add('yellow', 'no_today', '期限判定ができません', '基準日（今日）を取得できませんでした。');
+    } else if (lead < 0) {
+      add('red', 'past_date', '飛行日が過去です',
+        '記録の日付を確認してください。申請・通報は飛行前に行う必要があります。');
+    } else if (lead < DIPS_APPLICATION_LEAD_BUSINESS_DAYS) {
+      add('yellow', 'lead_time', '申請期限に注意（目安10開庁日前）',
+        '飛行日まで残り ' + lead + ' 営業日です（土日のみ除外・祝日は未考慮）。' +
+        '補正等に備えて余裕を持って申請してください。');
+    }
+  }
+
+  var specific = isSpecificFlight(f);
+  if (!a) {
+    if (specific) {
+      add('yellow', 'no_approval', '承認が選択されていません',
+        '特定飛行は許可・承認が必要です。設定タブの承認マスタから選択してください。');
+    }
+  } else if (coverage) {
+    if (coverage.overall === 'out_of_range') {
+      add('red', 'coverage_out', '承認カバー範囲外です',
+        (coverage.notes || []).join(' '));
+    } else if (coverage.overall === 'unknown') {
+      add('yellow', 'coverage_unknown', '承認カバー範囲を確認してください',
+        (coverage.notes || []).join(' '));
+    }
+  }
+
+  var status = normalizeNotificationStatus(f.notificationStatus);
+  if (specific) {
+    if (status === NOTIFICATION_STATUS.PENDING) {
+      add('red', 'not_notified', '通報漏れの可能性（未通報）',
+        '特定飛行は飛行計画の通報が必要です。DIPSで通報し「通報済み」にしてください。');
+    } else if (status === NOTIFICATION_STATUS.UNKNOWN) {
+      add('yellow', 'notify_unknown', '通報状況が不明です',
+        'DIPSで通報済みか確認し、通報状態を更新してください。');
+    } else if (status === NOTIFICATION_STATUS.NOT_REQUIRED) {
+      add('red', 'not_required_conflict', '特定飛行なのに「通報不要」になっています',
+        '特定飛行のため通報が必要です。通報状態を確認してください。');
+    }
+  } else if (status === NOTIFICATION_STATUS.PENDING || status === NOTIFICATION_STATUS.UNKNOWN) {
+    add('yellow', 'non_specific_notify', '非特定飛行です（通報は任意）',
+      '特定飛行に該当しないため通報は任意です。飛行条件が変わった場合は再判定してください。');
+  }
+
+  if (status === NOTIFICATION_STATUS.NOTIFIED) {
+    if (f.planStatus === PLAN_STATUS.CANCELLED || f.isCancelled) {
+      add('red', 'notified_cancelled', '中止＋通報済み：DIPSで通報の取消が必要です',
+        'DIPSで飛行計画の通報を削除したあと、「通報取消済みにする」を記録してください。');
+    } else if (f.notifiedAt && f.updatedAt && f.updatedAt > f.notifiedAt) {
+      add('yellow', 'notified_changed', '通報後に記録が更新されています',
+        'DIPS側で通報内容の変更・取消が必要か確認してください（更新日時による目安判定です）。');
+    }
+  }
+  if (status === NOTIFICATION_STATUS.NOTIFICATION_CANCELLED) {
+    add('yellow', 'notification_cancelled', '通報取消済みです',
+      '再度飛行する場合は改めて通報が必要です。');
+  }
+
+  var summaryA = buildApprovalSummary(i);
+  var summaryN = buildNotificationSummary(i);
+  var missing = countDipsEmpty(summaryA.blocks.concat(summaryN.blocks));
+  if (missing > 0) {
+    add('yellow', 'missing_items', '未入力の項目が ' + missing + ' 件あります',
+      '（未入力）の行を確認してください。');
+  }
+
+  var rank = { red: 0, yellow: 1 };
+  warnings.sort(function (x, y) {
+    var rx = rank[x.level];
+    var ry = rank[y.level];
+    if (rx === undefined) rx = 9;
+    if (ry === undefined) ry = 9;
+    return rx - ry;
+  });
+  return warnings;
+}
+
 /* === DLOG_PURE_END === */
 
 
@@ -3220,7 +4249,8 @@ var state = {
     lastAiAt: '',
     lastSaveAt: ''
   },
-  editing: { droneId: '', pilotId: '' },
+  editing: { droneId: '', pilotId: '', approvalId: '', insuranceId: '' },
+  dips: { flightId: '', view: 'approval' },
   settings: { pilotId: '' }
 };
 
@@ -3642,6 +4672,9 @@ function mockDecorate(db) {
       weightG: Number(d.weightG || 0),
       registrationNo: d.registrationNo || '',
       serialNo: d.serialNo || '',
+      remoteIdConfigured: d.remoteIdConfigured === true,
+      registrationExpiry: d.registrationExpiry || '',
+      maxFlightMinutes: Number(d.maxFlightMinutes || 0),
       note: d.note || '',
       totalMinutes: total,
       totalHours: Math.round(total / 6) / 10,
@@ -3733,6 +4766,18 @@ function mockFlightItems(db, filter) {
       notificationCancelledAt: row.notificationCancelledAt || '',
       approvalId: row.approvalId || '',
       approvalNumber: row.approvalNumber || '',
+      applicationType: row.applicationType || '',
+      manualType: row.manualType || '',
+      coverage: normalizeCoverage(row.coverage),
+      // 段階B: DIPS 転記用（端末内のみ）
+      planName: row.planName || '',
+      planForm: row.planForm || '',
+      shape: normalizeDipsShape(row.shape),
+      maxFlightMinutes: Number(row.maxFlightMinutes || 0),
+      emergencyContact: row.emergencyContact || '',
+      altitudeText: row.altitudeText || '',
+      speedText: row.speedText || '',
+      insuranceId: row.insuranceId || '',
       abortReason: row.abortReason || '',
       abortMemo: row.abortMemo || '',
       abortedAt: row.abortedAt || '',
@@ -3833,7 +4878,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.6.0-local',
+    version: '1.7.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -3863,6 +4908,43 @@ function mockBootstrap(db) {
       safetyEventCount: completed.filter(function (f) { return f.hasSafetyEvent; }).length,
       alertDrones: drones.filter(function (d) { return d.needsInspection; }).length
     },
+    // 段階B: 承認・保険マスタを画面へ公開する（ローカル関数のみ。ネットワーク送信ではない）
+    approvals: (db.approvals || []).map(function (a) {
+      return {
+        approvalId: a.approvalId,
+        applicationType: normalizeApplicationType(a.applicationType),
+        manualType: normalizeManualType(a.manualType),
+        reviewStatus: a.reviewStatus || '',
+        applicationDate: a.applicationDate || '',
+        approvalNumber: a.approvalNumber || '',
+        validFrom: a.validFrom || '',
+        validTo: a.validTo || '',
+        purpose: a.purpose || '',
+        airspace: a.airspace || '',
+        flightMethod: a.flightMethod || '',
+        routeSpecified: a.routeSpecified === true,
+        locationName: a.locationName || '',
+        areaText: a.areaText || '',
+        droneIds: (a.droneIds || []).slice(),
+        pilotIds: (a.pilotIds || []).slice(),
+        insuranceId: a.insuranceId || '',
+        coordinationText: a.coordinationText || '',
+        additionalStandardsText: a.additionalStandardsText || '',
+        emergencyContact: a.emergencyContact || '',
+        notes: a.notes || '',
+        updatedAt: a.updatedAt || ''
+      };
+    }),
+    insurances: (db.insurances || []).map(function (ins) {
+      return {
+        insuranceId: ins.insuranceId,
+        company: ins.company || '',
+        policyNo: ins.policyNo || '',
+        validFrom: ins.validFrom || '',
+        validTo: ins.validTo || '',
+        updatedAt: ins.updatedAt || ''
+      };
+    }),
     catalog: FALLBACK_CATALOG
   };
 }
@@ -4163,6 +5245,16 @@ function mockSaveFlight(payload) {
     approvalId: String(f.approvalId || (existing && existing.approvalId) || ''),
     approvalNumber: String(f.approvalNumber || (existing && existing.approvalNumber) || ''),
     coverage: normalizeCoverage(f.coverage || (existing && existing.coverage) || null),
+    // 段階B: DIPS 転記用の計画情報（端末内のみ。BFF同期bodyには追加しない）
+    planName: String(f.planName || (existing && existing.planName) || ''),
+    planForm: String(f.planForm || (existing && existing.planForm) || ''),
+    shape: normalizeDipsShape(f.shape || (existing && existing.shape) || null),
+    maxFlightMinutes: Number(
+      f.maxFlightMinutes || (existing && existing.maxFlightMinutes) || droneMaster.maxFlightMinutes
+    ) || 0,
+    emergencyContact: String(f.emergencyContact || (existing && existing.emergencyContact) || ''),
+    altitudeText: String(f.altitudeText || (existing && existing.altitudeText) || ''),
+    speedText: String(f.speedText || (existing && existing.speedText) || ''),
     applicationType: normalizeApplicationType(
       f.applicationType || (existing && existing.applicationType) || ''
     ),
@@ -4253,6 +5345,7 @@ function mockSaveDrone(payload) {
     target.serialNo = p.serialNo || '';
     target.remoteIdConfigured = p.remoteIdConfigured === true || p.remoteIdConfigured === 'true';
     target.registrationExpiry = p.registrationExpiry || '';
+    target.maxFlightMinutes = Number(p.maxFlightMinutes) || 0;
     target.note = p.note || '';
     mockSave(db);
     return { ok: true, created: false, droneId: target.droneId, warnings: [], message: '機体情報を更新しました。' };
@@ -4277,6 +5370,7 @@ function mockSaveDrone(payload) {
     serialNo: p.serialNo || '',
     remoteIdConfigured: p.remoteIdConfigured === true || p.remoteIdConfigured === 'true',
     registrationExpiry: p.registrationExpiry || '',
+    maxFlightMinutes: Number(p.maxFlightMinutes) || 0,
     note: p.note || ''
   });
   mockSave(db);
@@ -4401,6 +5495,10 @@ function mockSaveApproval(payload) {
     droneIds: Array.isArray(p.droneIds) ? p.droneIds.slice() : [],
     pilotIds: Array.isArray(p.pilotIds) ? p.pilotIds.slice() : [],
     insuranceId: String(p.insuranceId || ''),
+    // 段階B: DIPS 申請/通報の STEP4 用（端末内のみ）
+    coordinationText: String(p.coordinationText || ''),
+    additionalStandardsText: String(p.additionalStandardsText || ''),
+    emergencyContact: String(p.emergencyContact || ''),
     notes: p.notes || '',
     updatedAt: mockNow()
   };
@@ -4572,6 +5670,114 @@ function mockMarkNotificationCancelled(payload) {
   };
 }
 
+/**
+ * 通報状態を更新する（DIPSでの通報・通報不要の判断を記録する）。
+ * notification_cancelled は中止カードの専用導線だけが設定できる。
+ *
+ * @param {Object} payload {flightId, status, notifiedAt}
+ * @return {Object} 更新結果
+ */
+function mockUpdateNotificationStatus(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '');
+  var allowed = [NOTIFICATION_STATUS.NOT_REQUIRED, NOTIFICATION_STATUS.PENDING,
+    NOTIFICATION_STATUS.NOTIFIED, NOTIFICATION_STATUS.UNKNOWN];
+  var status = String(p.status || '');
+  if (allowed.indexOf(status) === -1) throw new Error('通報状態の指定が不正です。');
+
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) throw new Error('対象の飛行記録が見つかりません: ' + flightId);
+  if (isCancelled(target)) throw new Error('中止の記録は通報状態を変更できません（通報取消済みのみ記録できます）。');
+
+  target.notificationStatus = status;
+  if (status === NOTIFICATION_STATUS.NOTIFIED) {
+    target.notifiedAt = String(p.notifiedAt || target.notifiedAt || mockNow());
+  } else if (status === NOTIFICATION_STATUS.NOT_REQUIRED) {
+    target.notifiedAt = '';
+  }
+  target.updatedAt = mockNow();
+  mockSave(db);
+
+  return {
+    ok: true,
+    flightId: target.flightId,
+    notificationStatus: target.notificationStatus,
+    notifiedAt: target.notifiedAt || '',
+    updatedAt: target.updatedAt
+  };
+}
+
+/**
+ * DIPS 転記用の計画情報（計画名称・形状・承認・保険など）を保存する。
+ * 端末内のみ。BFF同期body（buildFlightRecordSyncBody_）には追加しない。
+ *
+ * @param {Object} payload 画面の入力値
+ * @return {Object} 更新結果
+ */
+function mockSaveDipsPlanInfo(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '');
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) throw new Error('対象の飛行記録が見つかりません: ' + flightId);
+  if (isCancelled(target)) throw new Error('中止の記録は計画情報を変更できません。');
+
+  var approvalId = String(p.approvalId || '');
+  var approval = approvalId ? db.approvals.filter(function (x) {
+    return x.approvalId === approvalId;
+  })[0] : null;
+  if (approvalId && !approval) throw new Error('選択した承認が見つかりません: ' + approvalId);
+
+  var insuranceId = String(p.insuranceId || '');
+  var insurance = insuranceId ? (db.insurances || []).filter(function (x) {
+    return x.insuranceId === insuranceId;
+  })[0] : null;
+  if (insuranceId && !insurance) throw new Error('選択した保険が見つかりません: ' + insuranceId);
+
+  var drone = db.drones.filter(function (x) { return x.droneId === target.droneId; })[0] || {};
+  var pilot = db.pilots.filter(function (x) { return x.pilotId === target.pilotId; })[0] || {};
+
+  target.planName = String(p.planName || '').replace(/\s+/g, ' ').trim();
+  target.planForm = String(p.planForm || '');
+  target.shape = normalizeDipsShape({
+    type: p.shapeType,
+    radiusM: p.radiusM,
+    vertices: parseDipsVertices(p.verticesText || ''),
+    routeText: p.routeText || '',
+    savedName: p.savedName || ''
+  });
+  target.maxFlightMinutes = Number(p.maxFlightMinutes) || 0;
+  target.emergencyContact = String(p.emergencyContact || '');
+  target.altitudeText = String(p.altitudeText || '');
+  target.speedText = String(p.speedText || '');
+  target.approvalId = approvalId;
+  target.approvalNumber = approval ? String(approval.approvalNumber || '') : '';
+  target.applicationType = approval ? normalizeApplicationType(approval.applicationType) : '';
+  target.manualType = approval ? normalizeManualType(approval.manualType) : '';
+  target.insuranceId = insuranceId;
+  target.insuranceSnapshot = insurance ? {
+    insuranceId: insurance.insuranceId,
+    company: insurance.company || '',
+    policyNo: insurance.policyNo || '',
+    validFrom: insurance.validFrom || '',
+    validTo: insurance.validTo || ''
+  } : null;
+  target.coverage = evaluateApprovalCoverage(approval, target, drone, pilot, insurance);
+  target.coverage.checkedAt = mockNow();
+  target.updatedAt = mockNow();
+  mockSave(db);
+
+  return {
+    ok: true,
+    flightId: target.flightId,
+    planName: target.planName,
+    approvalId: target.approvalId,
+    insuranceId: target.insuranceId,
+    updatedAt: target.updatedAt
+  };
+}
+
 /* ===== ローカルストアのディスパッチャ ===== */
 
 var MOCK = {
@@ -4581,6 +5787,8 @@ var MOCK = {
   cancelFlight: function (payload) { return mockCancelFlight(payload); },
   restoreFlight: function (payload) { return mockRestoreFlight(payload); },
   markNotificationCancelled: function (payload) { return mockMarkNotificationCancelled(payload); },
+  updateNotificationStatus: function (payload) { return mockUpdateNotificationStatus(payload); },
+  saveDipsPlanInfo: function (payload) { return mockSaveDipsPlanInfo(payload); },
   saveInspection: function (payload) { return mockSaveInspectionRecord(payload); },
   saveDrone: function (payload) { return mockSaveDrone(payload); },
   savePilot: function (payload) { return mockSavePilot(payload); },
@@ -4716,6 +5924,248 @@ function setBffStatus(message, type) {
   el.textContent = message;
 }
 
+/** チェック済みの機体・操縦者IDを集める */
+function approvalCheckedValues_(name) {
+  return Array.prototype.map.call(
+    document.querySelectorAll('input[name="' + name + '"]:checked'),
+    function (el) { return el.value; }
+  );
+}
+
+/** 承認マスタの一覧・選択肢を描画する */
+function renderApprovalMaster_() {
+  var list = $('#approval-list');
+  if (!list) return;
+  var approvals = state.data.approvals || [];
+  list.innerHTML = approvals.length ? approvals.map(function (a) {
+    var period = (a.validFrom ? formatDipsDate(a.validFrom) : '未入力') + ' 〜 ' +
+      (a.validTo ? formatDipsDate(a.validTo) : '未入力');
+    var cover = a.droneIds && a.droneIds.length ? a.droneIds.length + '機体' : '機体指定なし';
+    var pilots = a.pilotIds && a.pilotIds.length ? a.pilotIds.length + '名' : '操縦者指定なし';
+    return '<article class="rounded-xl border border-slate-200 p-3">' +
+      '<div class="flex items-start justify-between gap-2">' +
+      '<div class="min-w-0">' +
+      '<p class="truncate text-sm font-bold text-slate-900">' + esc(a.approvalNumber || a.approvalId) + '</p>' +
+      '<p class="mt-0.5 text-xs text-slate-500">' +
+      esc(mapDipsLabel('applicationType', a.applicationType) || '申請種別未設定') + ' ・ ' +
+      esc(period) + ' ・ ' + esc(cover) + ' / ' + esc(pilots) + '</p>' +
+      '</div>' +
+      '<button type="button" data-edit-approval="' + esc(a.approvalId) + '" class="min-h-[40px] shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">編集</button>' +
+      '</div></article>';
+  }).join('') : '<p class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">承認が登録されていません。</p>';
+
+  var checkedDrones = approvalCheckedValues_('approval-drone');
+  var checkedPilots = approvalCheckedValues_('approval-pilot');
+  var drones = state.data.drones || [];
+  var pilots = state.data.pilots || [];
+  var hostD = $('#approval-drones');
+  if (hostD) {
+    hostD.innerHTML = drones.length ? drones.map(function (d) {
+      return '<label class="flex items-center gap-2"><input type="checkbox" name="approval-drone" value="' +
+        esc(d.droneId) + '" class="h-4 w-4 rounded border-slate-300">' + esc(d.modelName) + '</label>';
+    }).join('') : '<p class="text-xs text-slate-400">機体が未登録です。</p>';
+    $$('input[name="approval-drone"]').forEach(function (el) {
+      el.checked = checkedDrones.indexOf(el.value) !== -1;
+    });
+  }
+  var hostP = $('#approval-pilots');
+  if (hostP) {
+    hostP.innerHTML = pilots.length ? pilots.map(function (p) {
+      return '<label class="flex items-center gap-2"><input type="checkbox" name="approval-pilot" value="' +
+        esc(p.pilotId) + '" class="h-4 w-4 rounded border-slate-300">' + esc(p.name) + '</label>';
+    }).join('') : '<p class="text-xs text-slate-400">操縦者が未登録です。</p>';
+    $$('input[name="approval-pilot"]').forEach(function (el) {
+      el.checked = checkedPilots.indexOf(el.value) !== -1;
+    });
+  }
+  var insSel = $('#approval-insurance');
+  if (insSel) {
+    var current = insSel.value;
+    insSel.innerHTML = '<option value="">（保険なし）</option>' +
+      (state.data.insurances || []).map(function (ins) {
+        return '<option value="' + esc(ins.insuranceId) + '">' +
+          esc((ins.company || '') + (ins.policyNo ? ' / ' + ins.policyNo : '')) + '</option>';
+      }).join('');
+    if (current) insSel.value = current;
+  }
+}
+
+/** 保険マスタの一覧を描画する */
+function renderInsuranceMaster_() {
+  var list = $('#insurance-list');
+  if (!list) return;
+  var insurances = state.data.insurances || [];
+  list.innerHTML = insurances.length ? insurances.map(function (ins) {
+    var period = (ins.validFrom ? formatDipsDate(ins.validFrom) : '未入力') + ' 〜 ' +
+      (ins.validTo ? formatDipsDate(ins.validTo) : '未入力');
+    return '<article class="rounded-xl border border-slate-200 p-3">' +
+      '<div class="flex items-start justify-between gap-2">' +
+      '<div class="min-w-0">' +
+      '<p class="truncate text-sm font-bold text-slate-900">' + esc(ins.company || '保険会社未入力') + '</p>' +
+      '<p class="mt-0.5 font-mono text-xs text-slate-500">' + esc(ins.policyNo || '証券番号未入力') +
+      ' ・ ' + esc(period) + '</p>' +
+      '</div>' +
+      '<button type="button" data-edit-insurance="' + esc(ins.insuranceId) + '" class="min-h-[40px] shrink-0 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">編集</button>' +
+      '</div></article>';
+  }).join('') : '<p class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">保険が登録されていません。</p>';
+}
+
+function resetApprovalForm_() {
+  state.editing.approvalId = '';
+  $('#approval-id').value = '';
+  $('#approval-application-type').value = '';
+  $('#approval-manual-type').value = '';
+  $('#approval-number').value = '';
+  $('#approval-review-status').value = '';
+  $('#approval-valid-from').value = '';
+  $('#approval-valid-to').value = '';
+  $('#approval-purpose').value = '';
+  $('#approval-location-name').value = '';
+  $('#approval-airspace').value = '';
+  $('#approval-flight-method').value = '';
+  $('#approval-area-text').value = '';
+  $('#approval-insurance').value = '';
+  $('#approval-coordination').value = '';
+  $('#approval-additional-standards').value = '';
+  $('#approval-emergency-contact').value = '';
+  $('#approval-notes').value = '';
+  $$('input[name="approval-drone"], input[name="approval-pilot"]').forEach(function (el) {
+    el.checked = false;
+  });
+  clearErrors($('#approval-form'));
+}
+
+/** 承認1件をフォームへ読み込む */
+function fillApprovalForm_(approval) {
+  var a = approval || {};
+  state.editing.approvalId = a.approvalId || '';
+  $('#approval-id').value = a.approvalId || '';
+  $('#approval-application-type').value = normalizeApplicationType(a.applicationType);
+  $('#approval-manual-type').value = normalizeManualType(a.manualType);
+  $('#approval-number').value = a.approvalNumber || '';
+  $('#approval-review-status').value = a.reviewStatus || '';
+  $('#approval-valid-from').value = a.validFrom || '';
+  $('#approval-valid-to').value = a.validTo || '';
+  $('#approval-purpose').value = a.purpose || '';
+  $('#approval-location-name').value = a.locationName || '';
+  $('#approval-airspace').value = a.airspace || '';
+  $('#approval-flight-method').value = a.flightMethod || '';
+  $('#approval-area-text').value = a.areaText || '';
+  $('#approval-insurance').value = a.insuranceId || '';
+  $('#approval-coordination').value = a.coordinationText || '';
+  $('#approval-additional-standards').value = a.additionalStandardsText || '';
+  $('#approval-emergency-contact').value = a.emergencyContact || '';
+  $('#approval-notes').value = a.notes || '';
+  var droneIds = a.droneIds || [];
+  var pilotIds = a.pilotIds || [];
+  $$('input[name="approval-drone"]').forEach(function (el) {
+    el.checked = droneIds.indexOf(el.value) !== -1;
+  });
+  $$('input[name="approval-pilot"]').forEach(function (el) {
+    el.checked = pilotIds.indexOf(el.value) !== -1;
+  });
+  var form = $('#approval-form');
+  if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetInsuranceForm_() {
+  state.editing.insuranceId = '';
+  $('#insurance-id').value = '';
+  $('#insurance-company').value = '';
+  $('#insurance-policy-no').value = '';
+  $('#insurance-valid-from').value = '';
+  $('#insurance-valid-to').value = '';
+  clearErrors($('#insurance-form'));
+}
+
+function fillInsuranceForm_(insurance) {
+  var ins = insurance || {};
+  state.editing.insuranceId = ins.insuranceId || '';
+  $('#insurance-id').value = ins.insuranceId || '';
+  $('#insurance-company').value = ins.company || '';
+  $('#insurance-policy-no').value = ins.policyNo || '';
+  $('#insurance-valid-from').value = ins.validFrom || '';
+  $('#insurance-valid-to').value = ins.validTo || '';
+  var form = $('#insurance-form');
+  if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** 承認マスタの保存 */
+function handleApprovalSubmit(ev) {
+  ev.preventDefault();
+  var form = $('#approval-form');
+  var errors = {};
+  if (!normalizeApplicationType($('#approval-application-type').value)) {
+    errors['approval-application-type'] = '申請種別を選択してください。';
+  }
+  if (Object.keys(errors).length) {
+    showErrors(errors, form);
+    return;
+  }
+  var btn = $('#btn-save-approval');
+  btn.disabled = true;
+  callLocal('saveApproval', {
+    approvalId: $('#approval-id').value,
+    applicationType: $('#approval-application-type').value,
+    manualType: $('#approval-manual-type').value,
+    approvalNumber: $('#approval-number').value.trim(),
+    reviewStatus: $('#approval-review-status').value.trim(),
+    validFrom: $('#approval-valid-from').value,
+    validTo: $('#approval-valid-to').value,
+    purpose: $('#approval-purpose').value.trim(),
+    locationName: $('#approval-location-name').value.trim(),
+    airspace: $('#approval-airspace').value.trim(),
+    flightMethod: $('#approval-flight-method').value.trim(),
+    areaText: $('#approval-area-text').value.trim(),
+    droneIds: approvalCheckedValues_('approval-drone'),
+    pilotIds: approvalCheckedValues_('approval-pilot'),
+    insuranceId: $('#approval-insurance').value,
+    coordinationText: $('#approval-coordination').value.trim(),
+    additionalStandardsText: $('#approval-additional-standards').value.trim(),
+    emergencyContact: $('#approval-emergency-contact').value.trim(),
+    notes: $('#approval-notes').value.trim()
+  }).then(function (res) {
+    toast(res.created ? '承認を登録しました（' + res.approvalId + '）。' : '承認を更新しました。', 'success');
+    resetApprovalForm_();
+    return loadBootstrap({ silent: true });
+  }).catch(function (err) {
+    toast(err.message || '承認の保存に失敗しました。', 'error');
+  }).then(function () {
+    btn.disabled = false;
+  });
+}
+
+/** 保険マスタの保存 */
+function handleInsuranceSubmit(ev) {
+  ev.preventDefault();
+  var form = $('#insurance-form');
+  var errors = {};
+  if (!$('#insurance-company').value.trim()) errors['insurance-company'] = '保険会社名を入力してください。';
+  if (!$('#insurance-policy-no').value.trim()) errors['insurance-policy-no'] = '保険証券番号を入力してください。';
+  if (Object.keys(errors).length) {
+    showErrors(errors, form);
+    return;
+  }
+  var btn = $('#btn-save-insurance');
+  btn.disabled = true;
+  callLocal('saveInsurance', {
+    insuranceId: $('#insurance-id').value,
+    company: $('#insurance-company').value.trim(),
+    policyNo: $('#insurance-policy-no').value.trim(),
+    validFrom: $('#insurance-valid-from').value,
+    validTo: $('#insurance-valid-to').value
+  }).then(function (res) {
+    toast(res.created ? '保険を登録しました（' + res.insuranceId + '）。' : '保険を更新しました。', 'success');
+    resetInsuranceForm_();
+    return loadBootstrap({ silent: true });
+  }).catch(function (err) {
+    toast(err.message || '保険の保存に失敗しました。', 'error');
+  }).then(function () {
+    btn.disabled = false;
+  });
+}
+
+
 /** 設定タブ（BFF 接続先・技能証明）を描画する */
 function renderSettings() {
   var input = $('#settings-bff-url');
@@ -4751,6 +6201,10 @@ function renderSettings() {
   if (noInput) noInput.value = pilot ? (pilot.licenseNo || '') : '';
   applyLicenseFieldsToForm('settings-', pilot);
   updateLicenseFieldState('settings-');
+
+  // 段階B: 承認・保険マスタ（端末内のみ）
+  renderApprovalMaster_();
+  renderInsuranceMaster_();
 }
 
 function saveBffBaseUrl() {
@@ -6755,6 +8209,12 @@ function flightCard(f) {
     chips += '<span class="rounded-full bg-rose-100 px-2 py-0.5 text-sm font-bold text-rose-700">点検異常</span>';
   }
 
+  // 段階B: DIPS 転記前の警告（中止レコードは対象外）
+  var dipsCounts = f.isCancelled
+    ? { red: 0, yellow: 0, total: 0 }
+    : dipsWarningCounts(buildDipsContext_(f).warnings);
+  chips += dipsBadgeHtml_(f, dipsCounts);
+
   var inspections = (f.inspections || []).map(function (i) {
     var ng = Object.keys(i.items || {}).filter(function (k) { return i.items[k] === 'NG'; });
     return '<div class="flex items-start justify-between gap-2 border-t border-slate-100 py-1.5 first:border-t-0">' +
@@ -6785,6 +8245,12 @@ function flightCard(f) {
       (f.isNotificationCancelled ? '' :
         '<button type="button" data-notify-cancel-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--stamp w-full">' +
         '<i class="fas fa-bell-slash" aria-hidden="true"></i>通報取消済みにする</button>') +
+      '</div>';
+  }
+  if (!f.isCancelled) {
+    actionButtons += '<div class="mt-2">' +
+      '<button type="button" data-dips-flight-id="' + esc(f.flightId) + '" class="action-btn action-btn--resume w-full">' +
+      '<i class="fas fa-clipboard-list" aria-hidden="true"></i>DIPS転記</button>' +
       '</div>';
   }
 
@@ -6822,6 +8288,9 @@ function flightCard(f) {
     '<p>通報状態: ' +
       esc(NOTIFICATION_STATUS_LABELS[f.notificationStatus] || NOTIFICATION_STATUS_LABELS.unknown) +
       (f.notificationCancelledAt ? '（' + esc(f.notificationCancelledAt) + '）' : '') + '</p>' +
+    '<p>DIPS転記: ' + (f.isCancelled
+      ? '対象外（中止）'
+      : ('警告 赤 ' + dipsCounts.red + ' / 黄 ' + dipsCounts.yellow)) + '</p>' +
     (f.approvalNumber ? '<p>承認番号: ' + esc(f.approvalNumber) + '</p>' : '') +
     (f.isCancelled
       ? '<p>中止理由: ' + esc(f.abortReason || '—') + '</p>' +
@@ -6837,6 +8306,352 @@ function flightCard(f) {
     '</div></details>' +
     '</article>';
 }
+
+/* =========================================================================
+ * 段階B: DIPS 転記（警告・サマリー・コピー）
+ * -------------------------------------------------------------------------
+ * 転記ビューはモーダル（#modal-dips）で開く。ボトムナビは3項目のままにして
+ * 既存のモバイル・シェル（高さ・44px）を崩さない。
+ * ========================================================================= */
+
+/** 飛行記録を横断して探す（bootstrap / 待機 / 日誌一覧） */
+function findFlightAnywhere_(flightId) {
+  var id = String(flightId || '');
+  var pool = (state.data.flights || []).concat(state.data.pendingFlights || [])
+    .concat(state.log.items || []);
+  return pool.filter(function (f) { return f.flightId === id; })[0] || null;
+}
+
+/** 飛行記録1件分の DIPS 入力コンテキストを組み立てる */
+function buildDipsContext_(flight) {
+  var f = flight || {};
+  var approvals = state.data.approvals || [];
+  var insurances = state.data.insurances || [];
+  var drone = (state.data.drones || []).filter(function (d) {
+    return d.droneId === f.droneId;
+  })[0] || {};
+  var pilot = (state.data.pilots || []).filter(function (p) {
+    return p.pilotId === f.pilotId;
+  })[0] || {};
+  var approval = approvals.filter(function (a) {
+    return a.approvalId === f.approvalId;
+  })[0] || null;
+  var insuranceId = f.insuranceId || (approval && approval.insuranceId) || '';
+  var insurance = insurances.filter(function (ins) {
+    return ins.insuranceId === insuranceId;
+  })[0] || null;
+  if (!insurance && f.insuranceSnapshot) insurance = f.insuranceSnapshot;
+
+  var coverage = evaluateApprovalCoverage(approval, f, drone, pilot, insurance);
+  var input = {
+    approval: approval,
+    flight: f,
+    drone: drone,
+    pilot: pilot,
+    insurance: insurance,
+    coverage: coverage,
+    today: state.data.today || todayISO()
+  };
+  return {
+    input: input,
+    approval: approval,
+    insurance: insurance,
+    drone: drone,
+    pilot: pilot,
+    coverage: coverage,
+    warnings: buildDipsWarnings(input),
+    approvalSummary: buildApprovalSummary(input),
+    notificationSummary: buildNotificationSummary(input)
+  };
+}
+
+/** 現在開いている転記対象のコンテキスト */
+function currentDipsContext_() {
+  var flight = findFlightAnywhere_(state.dips.flightId);
+  return flight ? buildDipsContext_(flight) : null;
+}
+
+/** 日誌カードに出す DIPS 警告バッジ（counts を渡すと再計算しない） */
+function dipsBadgeHtml_(f, counts) {
+  if (!f || f.isCancelled) return '';
+  var c = counts || dipsWarningCounts(buildDipsContext_(f).warnings);
+  if (!c.total) {
+    return '<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-700">DIPS 警告なし</span>';
+  }
+  var tone = c.red ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800';
+  var label = c.red ? ('要対応 ' + c.red) : ('確認 ' + c.yellow);
+  return '<span class="rounded-full ' + tone + ' px-2 py-0.5 text-sm font-bold">DIPS ' + esc(label) + '</span>';
+}
+
+/** 警告バナー（赤＝重大・要対応 / 黄＝注意・確認推奨） */
+function renderDipsWarnings_(ctx) {
+  var host = $('#dips-warnings');
+  if (!host) return;
+  var list = (ctx && ctx.warnings) || [];
+  var counts = dipsWarningCounts(list);
+  if (!list.length) {
+    host.innerHTML = '<div class="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200">' +
+      '重大な警告はありません。内容を確認して転記してください。</div>';
+    return;
+  }
+  var headTone = counts.red
+    ? 'bg-rose-50 text-rose-800 ring-1 ring-rose-200'
+    : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200';
+  host.innerHTML = '<div class="rounded-xl px-3 py-2 text-sm font-bold ' + headTone + '">' +
+    'DIPS転記前の警告: 赤 ' + counts.red + ' 件 / 黄 ' + counts.yellow + ' 件</div>' +
+    list.map(function (w) {
+      var tone = w.level === 'red'
+        ? 'bg-rose-50 text-rose-900 ring-rose-200'
+        : 'bg-amber-50 text-amber-900 ring-amber-200';
+      return '<div class="rounded-xl px-3 py-1.5 text-xs leading-relaxed ring-1 ' + tone + '">' +
+        '<b>' + esc(w.title) + '</b>' +
+        (w.detail ? '<span class="mt-0.5 block">' + esc(w.detail) + '</span>' : '') +
+        '</div>';
+    }).join('');
+}
+
+function dipsStatusTone_(status) {
+  if (status === 'empty') return 'bg-slate-100 text-slate-500';
+  if (status === 'review') return 'bg-amber-50 text-amber-900';
+  return 'bg-white text-slate-800';
+}
+
+/** サマリーのブロックを描画する（項目コピー／ブロックコピー付き） */
+function renderDipsBlocks_(container, summary) {
+  if (!container || !summary) return;
+  container.innerHTML = (summary.blocks || []).map(function (block) {
+    var rows = (block.items || []).map(function (item) {
+      var value = dipsItemCopyValue(item.value);
+      var display = item.status === 'empty' ? DIPS_EMPTY_LABEL : item.value;
+      var copyBtn = value
+        ? '<button type="button" data-dips-copy="' + esc(value) + '" class="min-h-[40px] shrink-0 rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-600 hover:bg-slate-50">コピー</button>'
+        : '<button type="button" disabled class="min-h-[40px] shrink-0 rounded-lg border border-slate-200 px-2 text-xs font-bold text-slate-300">未入力</button>';
+      return '<div class="flex items-start justify-between gap-2 border-t border-slate-100 py-1.5 first:border-t-0">' +
+        '<div class="min-w-0">' +
+        '<p class="text-xs font-semibold text-slate-500">' + esc(item.label) + '</p>' +
+        '<p class="' + (item.mono ? 'font-mono ' : '') + 'whitespace-pre-wrap break-words rounded px-1 text-sm ' +
+        dipsStatusTone_(item.status) + '">' + esc(display) + '</p>' +
+        '</div>' + copyBtn + '</div>';
+    }).join('');
+    return '<section class="rounded-2xl bg-white p-3 ring-1 ring-slate-200">' +
+      '<div class="flex items-center justify-between gap-2">' +
+      '<h3 class="min-w-0 text-sm font-black text-slate-800">' + esc(block.title) + '</h3>' +
+      '<button type="button" data-dips-block-copy="' + esc(block.key) + '" class="min-h-[40px] shrink-0 rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-600 hover:bg-slate-50">ブロックコピー</button>' +
+      '</div><div class="mt-1">' + rows + '</div></section>';
+  }).join('');
+}
+
+/** 承認・保険のセレクタを現在のマスタで描画する */
+function renderDipsSelects_(flight) {
+  var apprSel = $('#dips-approval-select');
+  if (apprSel) {
+    apprSel.innerHTML = '<option value="">（承認なし）</option>' +
+      (state.data.approvals || []).map(function (a) {
+        var label = (a.approvalNumber || a.approvalId) +
+          (a.applicationType ? ' / ' + mapDipsLabel('applicationType', a.applicationType) : '');
+        return '<option value="' + esc(a.approvalId) + '">' + esc(label) + '</option>';
+      }).join('');
+    apprSel.value = flight.approvalId || '';
+  }
+  var insSel = $('#dips-insurance-select');
+  if (insSel) {
+    insSel.innerHTML = '<option value="">（保険なし）</option>' +
+      (state.data.insurances || []).map(function (ins) {
+        var label = (ins.company || '') + (ins.policyNo ? ' / ' + ins.policyNo : '');
+        return '<option value="' + esc(ins.insuranceId) + '">' + esc(label) + '</option>';
+      }).join('');
+    insSel.value = flight.insuranceId || '';
+  }
+}
+
+function updateDipsPlanNameCount_() {
+  var el = $('#dips-plan-name');
+  var out = $('#dips-plan-name-count');
+  if (!el || !out) return;
+  var info = countPlanNameChars(el.value);
+  out.textContent = info.text + (info.over ? '（超過：30文字以内にしてください）' : '');
+  out.className = 'mt-1 text-xs font-semibold ' + (info.over ? 'text-rose-600' : 'text-slate-500');
+}
+
+/** 転記モーダルを描画する */
+function renderDipsModal_() {
+  var flight = findFlightAnywhere_(state.dips.flightId);
+  if (!flight) return;
+  var ctx = buildDipsContext_(flight);
+  state.dips.view = state.dips.view === 'notification' ? 'notification' : 'approval';
+
+  $('#dips-target').textContent = (flight.flightId || '') + ' / ' + fmtDateJP(flight.date || '') +
+    ' / ' + (flight.takeoffPlace || '場所未入力') + ' / ' + (flight.category || 'カテゴリー未判定');
+  renderDipsWarnings_(ctx);
+  renderDipsBlocks_($('#dips-approval'), ctx.approvalSummary);
+  renderDipsBlocks_($('#dips-notification'), ctx.notificationSummary);
+  $('#dips-approval').classList.toggle('hidden', state.dips.view !== 'approval');
+  $('#dips-notification').classList.toggle('hidden', state.dips.view !== 'notification');
+  $$('[data-dips-view]').forEach(function (btn) {
+    var active = btn.getAttribute('data-dips-view') === state.dips.view;
+    btn.className = 'dips-tab min-h-[44px] flex-1 rounded-xl px-3 text-sm font-bold ' +
+      (active ? 'bg-slate-900 text-white' : 'border border-slate-300 bg-white text-slate-700');
+  });
+
+  $('#dips-flight-id').value = flight.flightId || '';
+  $('#dips-plan-name').value = flight.planName || '';
+  updateDipsPlanNameCount_();
+  renderDipsSelects_(flight);
+  var shape = normalizeDipsShape(flight.shape);
+  $('#dips-shape-type').value = shape.type || '';
+  $('#dips-shape-radius').value = shape.radiusM || '';
+  $('#dips-shape-name').value = shape.savedName || '';
+  $('#dips-shape-vertices').value = formatDipsVerticesText(shape.vertices);
+  $('#dips-route-text').value = shape.routeText || '';
+  $('#dips-plan-form-text').value = flight.planForm || '';
+  $('#dips-altitude').value = flight.altitudeText || '';
+  $('#dips-speed').value = flight.speedText || '';
+  $('#dips-max-flight').value = flight.maxFlightMinutes || '';
+  $('#dips-emergency-contact').value = flight.emergencyContact || '';
+  var statusEl = $('#dips-notification-status');
+  if (statusEl) statusEl.value = normalizeNotificationStatus(flight.notificationStatus);
+  $('#dips-notified-at').value = flight.notifiedAt || '';
+}
+
+/** 転記モーダルを開く */
+function openDipsModal(flightId) {
+  var flight = findFlightAnywhere_(flightId);
+  if (!flight) {
+    toast('DIPS転記の対象が見つかりませんでした。', 'warn');
+    return;
+  }
+  if (flight.isCancelled) {
+    toast('中止の記録はDIPS転記の対象外です。', 'warn');
+    return;
+  }
+  state.dips.flightId = flight.flightId;
+  state.dips.view = 'approval';
+  renderDipsModal_();
+  openModal('modal-dips');
+}
+
+/**
+ * クリップボードへコピーする（file:// や旧 Safari では execCommand にフォールバック）。
+ * @param {string} text コピーする文字列
+ * @param {string} label 完了トーストの文言
+ * @return {Promise<boolean>} コピーできたら true
+ */
+function copyTextToClipboard_(text, label) {
+  var value = String(text || '');
+  if (!value) {
+    toast('未入力のためコピーしません。', 'warn');
+    return Promise.resolve(false);
+  }
+  function done() {
+    toast((label || 'コピー') + 'しました。', 'success');
+    return true;
+  }
+  function fallback() {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) return done();
+    } catch (err) {
+      // フォールバックも失敗した場合は下で通知する
+    }
+    toast('コピーできませんでした。長押しで選択してコピーしてください。', 'error');
+    return false;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(value).then(done).catch(function () {
+      return fallback();
+    });
+  }
+  return Promise.resolve(fallback());
+}
+
+/** 項目コピー（値のみ） */
+function handleDipsItemCopy_(btn) {
+  var raw = btn.getAttribute('data-dips-copy') || '';
+  copyTextToClipboard_(dipsItemCopyValue(raw), 'コピー');
+}
+
+/** ブロックコピー（`項目名: 値`） */
+function handleDipsBlockCopy_(btn) {
+  var ctx = currentDipsContext_();
+  if (!ctx) return;
+  var summary = state.dips.view === 'notification' ? ctx.notificationSummary : ctx.approvalSummary;
+  var key = btn.getAttribute('data-dips-block-copy');
+  var block = (summary.blocks || []).filter(function (b) { return b.key === key; })[0];
+  if (!block) return;
+  copyTextToClipboard_(buildDipsCopyText([block], 'block'), 'ブロックをコピー');
+}
+
+/** 全体コピー（控・一括確認用） */
+function handleDipsCopyAll_() {
+  var ctx = currentDipsContext_();
+  if (!ctx) return;
+  var summary = state.dips.view === 'notification' ? ctx.notificationSummary : ctx.approvalSummary;
+  var text = buildDipsCopyText(summary.blocks, 'all', {
+    title: summary.title,
+    generatedAt: mockNow()
+  });
+  copyTextToClipboard_(text, '全体をコピー');
+}
+
+/** 計画情報（計画名称・承認・保険・形状・通報状態）を保存する */
+function handleDipsPlanSubmit(ev) {
+  ev.preventDefault();
+  var flightId = $('#dips-flight-id').value;
+  var flight = findFlightAnywhere_(flightId);
+  if (!flight) return;
+  var prevStatus = normalizeNotificationStatus(flight.notificationStatus);
+  var nextStatus = normalizeNotificationStatus($('#dips-notification-status').value);
+  var btn = $('#dips-plan-save');
+  btn.disabled = true;
+
+  var payload = {
+    flightId: flightId,
+    planName: $('#dips-plan-name').value,
+    approvalId: $('#dips-approval-select').value,
+    insuranceId: $('#dips-insurance-select').value,
+    shapeType: $('#dips-shape-type').value,
+    radiusM: $('#dips-shape-radius').value,
+    savedName: $('#dips-shape-name').value,
+    verticesText: $('#dips-shape-vertices').value,
+    routeText: $('#dips-route-text').value,
+    planForm: $('#dips-plan-form-text').value,
+    altitudeText: $('#dips-altitude').value,
+    speedText: $('#dips-speed').value,
+    maxFlightMinutes: $('#dips-max-flight').value,
+    emergencyContact: $('#dips-emergency-contact').value
+  };
+
+  callLocal('saveDipsPlanInfo', payload).then(function () {
+    if (nextStatus !== prevStatus) {
+      return callLocal('updateNotificationStatus', {
+        flightId: flightId,
+        status: nextStatus,
+        notifiedAt: $('#dips-notified-at').value.trim()
+      });
+    }
+    return null;
+  }).then(function () {
+    toast('計画情報を保存しました（端末内）。', 'success');
+    return refreshAfterSave_();
+  }).then(function () {
+    return syncFlightStatusToBff(flightId);
+  }).then(function () {
+    renderDipsModal_();
+  }).catch(function (err) {
+    toast(err.message || '保存に失敗しました。', 'error');
+  }).then(function () {
+    btn.disabled = false;
+  });
+}
+
 
 /**
  * 条件を指定して飛行記録を検索する。
@@ -7208,7 +9023,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-dips'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -7259,6 +9074,9 @@ function openDroneModal(drone) {
   $('#drone-weight').value = drone ? drone.weightG : '';
   $('#drone-reg').value = drone ? drone.registrationNo : '';
   $('#drone-serial').value = drone ? drone.serialNo : '';
+  $('#drone-remote-id').value = drone && drone.remoteIdConfigured === true ? 'true' : 'false';
+  $('#drone-registration-expiry').value = drone ? (drone.registrationExpiry || '') : '';
+  $('#drone-max-flight').value = drone && drone.maxFlightMinutes ? drone.maxFlightMinutes : '';
   $('#drone-note').value = drone ? drone.note : '';
   clearErrors($('#drone-form'));
   openModal('modal-drone');
@@ -7330,6 +9148,9 @@ function handleDroneSubmit(ev) {
     weightG: $('#drone-weight').value,
     registrationNo: $('#drone-reg').value.trim(),
     serialNo: $('#drone-serial').value.trim(),
+    remoteIdConfigured: $('#drone-remote-id').value === 'true',
+    registrationExpiry: $('#drone-registration-expiry').value || '',
+    maxFlightMinutes: Number($('#drone-max-flight').value) || 0,
     note: $('#drone-note').value.trim()
   }).then(function (res) {
     closeModal('modal-drone');
@@ -11046,6 +12867,52 @@ function handleDelegatedClick(ev) {
     return;
   }
 
+  var dipsBtn = target.closest('[data-dips-flight-id]');
+  if (dipsBtn) {
+    openDipsModal(dipsBtn.getAttribute('data-dips-flight-id'));
+    return;
+  }
+
+  var dipsViewBtn = target.closest('[data-dips-view]');
+  if (dipsViewBtn) {
+    state.dips.view = dipsViewBtn.getAttribute('data-dips-view') === 'notification'
+      ? 'notification' : 'approval';
+    renderDipsModal_();
+    return;
+  }
+
+  var dipsCopyBtn = target.closest('[data-dips-copy]');
+  if (dipsCopyBtn) {
+    handleDipsItemCopy_(dipsCopyBtn);
+    return;
+  }
+
+  var dipsBlockCopyBtn = target.closest('[data-dips-block-copy]');
+  if (dipsBlockCopyBtn) {
+    handleDipsBlockCopy_(dipsBlockCopyBtn);
+    return;
+  }
+
+  var editApprovalBtn = target.closest('[data-edit-approval]');
+  if (editApprovalBtn) {
+    var editApprovalId = editApprovalBtn.getAttribute('data-edit-approval');
+    var approval = (state.data.approvals || []).filter(function (a) {
+      return a.approvalId === editApprovalId;
+    })[0];
+    if (approval) fillApprovalForm_(approval);
+    return;
+  }
+
+  var editInsuranceBtn = target.closest('[data-edit-insurance]');
+  if (editInsuranceBtn) {
+    var editInsuranceId = editInsuranceBtn.getAttribute('data-edit-insurance');
+    var insurance = (state.data.insurances || []).filter(function (ins) {
+      return ins.insuranceId === editInsuranceId;
+    })[0];
+    if (insurance) fillInsuranceForm_(insurance);
+    return;
+  }
+
   var itemBtn = target.closest('[data-item-btn]');
   if (itemBtn) {
     var row = itemBtn.closest('[data-item]');
@@ -11455,6 +13322,22 @@ function bindEvents() {
 
   $('#settings-license-form').addEventListener('submit', handleSettingsLicenseSubmit);
   $('#settings-license-pilot').addEventListener('change', function () { renderSettings(); });
+
+  // 段階B: 承認・保険マスタ / DIPS 転記モーダル
+  var approvalForm = $('#approval-form');
+  if (approvalForm) approvalForm.addEventListener('submit', handleApprovalSubmit);
+  var insuranceForm = $('#insurance-form');
+  if (insuranceForm) insuranceForm.addEventListener('submit', handleInsuranceSubmit);
+  var approvalNewBtn = $('#btn-approval-new');
+  if (approvalNewBtn) approvalNewBtn.addEventListener('click', resetApprovalForm_);
+  var insuranceNewBtn = $('#btn-insurance-new');
+  if (insuranceNewBtn) insuranceNewBtn.addEventListener('click', resetInsuranceForm_);
+  var dipsPlanForm = $('#dips-plan-form');
+  if (dipsPlanForm) dipsPlanForm.addEventListener('submit', handleDipsPlanSubmit);
+  var dipsPlanName = $('#dips-plan-name');
+  if (dipsPlanName) dipsPlanName.addEventListener('input', updateDipsPlanNameCount_);
+  var dipsCopyAll = $('#dips-copy-all');
+  if (dipsCopyAll) dipsCopyAll.addEventListener('click', handleDipsCopyAll_);
   $('#settings-license-type').addEventListener('change', function () { updateLicenseFieldState('settings-'); });
   $('#pilot-license-type').addEventListener('change', function () { updateLicenseFieldState('pilot-'); });
 
