@@ -330,6 +330,30 @@ test('段階B: DIPS 転記モーダル・警告・コピー役割・PII非送信
   assert.match(HTML, /地図上の作図UIは段階C/);
 });
 
+test('段階C-2a: DIPS 対応表の出典記録と公式表記の整合を固定する', () => {
+  assert.equal((JS.match(/var DIPS_OPTION_MAP = \{/g) || []).length, 1,
+    'DIPS_OPTION_MAP が複数箇所に定義されています');
+  assert.equal((JS.match(/var DIPS_SOURCES = \{/g) || []).length, 1,
+    'DIPS_SOURCES が複数箇所に定義されています');
+  assert.match(JS, /retrievedAt: '2026-12-17'/);
+  assert.match(JS, /status: 'unverified'/);
+  assert.match(JS, /status: 'internal'/);
+  assert.match(JS, /'設備メンテナンス': \{ label: '設備メンテナス'/);
+  assert.match(JS, /'DID（人口集中地区）': \{ label: '人・家屋の密集地域の上空'/);
+  assert.match(JS, /'01': \{ label: '航空局標準マニュアル01'/);
+
+  // 最大飛行時間のヘルプ文言は実装（未入力は（未入力）表示）に合わせる
+  assert.ok(!/未入力は「要確認」になります/.test(HTML),
+    '最大飛行時間のヘルプ文言が実装と不一致です');
+  assert.match(HTML, /未入力は「（未入力）」と表示します/);
+
+  // サマリー・入力欄の項目名は「飛行高度」「飛行速度」へ整合
+  assert.match(JS, /dipsItem_\('altitude', '飛行高度'/);
+  assert.match(JS, /dipsItem_\('speed', '飛行速度'/);
+  assert.match(HTML, /for="dips-altitude"[^>]*>飛行高度</);
+  assert.match(HTML, /for="dips-speed"[^>]*>飛行速度</);
+});
+
 test('段階C: 点検整備記録の専用出力・当日現場チェック・backup PII 除去を固定する', () => {
   // P1: 点検整備記録モーダル（実施日・種別・内容必須、次回目安・実施者任意）と改造の注意喚起
   const typeSelect = HTML.match(/<select id="periodic-type"[\s\S]*?<\/select>/);

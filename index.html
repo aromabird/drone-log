@@ -1911,7 +1911,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.8.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.8.1</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -1990,7 +1990,7 @@
       <div class="field">
         <label for="drone-max-flight" class="block text-sm font-semibold text-slate-600"><i class="fas fa-clock fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>最大飛行時間（分・諸元値）</label>
         <input id="drone-max-flight" type="number" min="0" max="1440" inputmode="numeric" placeholder="例: 46" class="num w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
-        <p class="mt-1 text-xs text-slate-400">DIPSの「最大飛行時間（諸元値）」に転記します。未入力は「要確認」になります。</p>
+        <p class="mt-1 text-xs text-slate-400">DIPSの「最大飛行時間（諸元値）」に転記します。未入力は「（未入力）」と表示します。</p>
       </div>
       <div class="field">
         <label for="drone-reg" class="block text-sm font-semibold text-slate-600"><i class="fas fa-id-card fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>機体登録記号</label>
@@ -2367,11 +2367,11 @@
               <input id="dips-plan-form-text" type="text" placeholder="例: 自動飛行、手動" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
             </div>
             <div class="field">
-              <label for="dips-altitude" class="block text-sm font-semibold text-slate-600">高度</label>
+              <label for="dips-altitude" class="block text-sm font-semibold text-slate-600">飛行高度</label>
               <input id="dips-altitude" type="text" placeholder="例: 地表から50m" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
             </div>
             <div class="field">
-              <label for="dips-speed" class="block text-sm font-semibold text-slate-600">速度</label>
+              <label for="dips-speed" class="block text-sm font-semibold text-slate-600">飛行速度</label>
               <input id="dips-speed" type="text" placeholder="例: 5m/s" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base">
             </div>
             <div class="field">
@@ -3746,6 +3746,7 @@ function buildSpecificChips(input) {
 /* ===== 段階B: DIPS 2.0 転記支援（選択肢対応表・整形・警告） =====
  * ここも純粋ロジックのみ（DOM / localStorage 参照禁止）。
  * DIPS 画面の文言は「正規ラベル」としてこの1か所に集約する。
+ * 各エントリは status（confirmed / review / unverified / internal）と出典メタデータを持つ。
  * 一次資料で確認できていない区分は推測で埋めず '要確認' を返す。 */
 
 var DIPS_REVIEW_LABEL = '要確認';
@@ -3754,68 +3755,155 @@ var DIPS_NOTICE = 'DIPSへは送信しません。コピーしてDIPS画面へ�
 var DIPS_PLAN_NAME_LIMIT = 30;
 var DIPS_APPLICATION_LEAD_BUSINESS_DAYS = 10;
 
+/**
+ * DIPS 対応表の出典メタデータ（対応表エントリの source キーから参照する）。
+ * 文書名・該当箇所・確認日を記録し、推測でラベルを埋めないための根拠にする。
+ */
+var DIPS_SOURCES = {
+  fpaPurpose: {
+    document: 'ドローン情報基盤システム 操作マニュアル 飛行許可・承認申請編',
+    version: 'ver2026/6/22',
+    section: '10.Step6：飛行概要・飛行詳細を入力する(4/7) 飛行の目的一覧',
+    page: 'P.01-42（PDF 46ページ）',
+    url: 'https://www.ossportal.dips.mlit.go.jp/guide/dips/DIPS-Manual_FPA_ALL_Ja.pdf',
+    retrievedAt: '2026-12-17'
+  },
+  fpaReasons: {
+    document: 'ドローン情報基盤システム 操作マニュアル 飛行許可・承認申請編',
+    version: 'ver2026/6/22',
+    section: '10.Step6：飛行概要・飛行詳細を入力する(5/7) 飛行許可が必要な理由一覧（飛行空域・飛行方法）',
+    page: 'P.01-43（PDF 47ページ）',
+    url: 'https://www.ossportal.dips.mlit.go.jp/guide/dips/DIPS-Manual_FPA_ALL_Ja.pdf',
+    retrievedAt: '2026-12-17'
+  },
+  fprAreas: {
+    document: 'ドローン情報基盤システム 操作マニュアル 飛行計画通報編',
+    version: 'ver2026/9/28',
+    section: '04.画面構成（飛行計画作成画面）（7/8） 禁止エリア表示',
+    page: 'P.01-13（PDF 17ページ）',
+    url: 'https://www.ossportal.dips.mlit.go.jp/guide/fiss/DIPS-Manual_FPR_ALL_Ja.pdf',
+    retrievedAt: '2026-12-17'
+  },
+  mlitManual: {
+    document: '国土交通省「無人航空機の飛行許可・承認手続」',
+    version: '取得時点',
+    section: '航空局標準マニュアル01／02',
+    page: 'Webページ',
+    url: 'https://www.mlit.go.jp/koku/koku_fr10_000042.html',
+    retrievedAt: '2026-12-17'
+  },
+  mlitLicense: {
+    document: '国土交通省「無人航空機操縦者技能証明等」',
+    version: '取得時点',
+    section: '1.無人航空機操縦者技能証明',
+    page: 'Webページ',
+    url: 'https://www.mlit.go.jp/koku/license.html',
+    retrievedAt: '2026-12-17'
+  },
+  mlitCurriculum: {
+    document: '無人航空機の飛行の安全に関する教則',
+    version: '第4版（令和7年2月1日）',
+    section: '無人航空機の飛行形態の分類（カテゴリーⅠ～Ⅲ）',
+    page: 'PDF 14〜15ページ',
+    url: 'https://www.mlit.go.jp/koku/content/001860311.pdf',
+    retrievedAt: '2026-12-17'
+  }
+};
+
 var DIPS_OPTION_MAP = {
   applicationType: {
-    blanket_no_location: '包括申請（場所の特定をしないもの）',
-    blanket_with_location: '包括申請（場所を特定するもの）',
-    individual: '個別申請'
+    blanket_no_location: {
+      label: '包括申請（場所の特定をしないもの）',
+      status: 'unverified',
+      reason: 'DIPS画面の申請種別の文言はスクリーンショット未確認。操作マニュアルは場所選択を「特定の場所・経路で飛行しない／する」（FPA P.01-39）と案内するのみ。現行ラベルを維持（確認日 2026-12-17）'
+    },
+    blanket_with_location: {
+      label: '包括申請（場所を特定するもの）',
+      status: 'unverified',
+      reason: 'DIPS画面の申請種別の文言はスクリーンショット未確認。操作マニュアルは場所選択を「特定の場所・経路で飛行しない／する」（FPA P.01-39）と案内するのみ。現行ラベルを維持（確認日 2026-12-17）'
+    },
+    individual: {
+      label: '個別申請',
+      status: 'unverified',
+      reason: 'DIPS画面の申請種別の文言はスクリーンショット未確認。操作マニュアルは場所選択を「特定の場所・経路で飛行しない／する」（FPA P.01-39）と案内するのみ。現行ラベルを維持（確認日 2026-12-17）'
+    }
   },
-  manualType: { '01': '標準マニュアル01', '02': '標準マニュアル02' },
+  manualType: {
+    '01': { label: '航空局標準マニュアル01', status: 'confirmed', source: 'mlitManual' },
+    '02': { label: '航空局標準マニュアル02', status: 'confirmed', source: 'mlitManual' }
+  },
   category: {
-    'カテゴリーⅠ': 'カテゴリーⅠ',
-    'カテゴリーⅡA': 'カテゴリーⅡA',
-    'カテゴリーⅡB': 'カテゴリーⅡB',
-    'カテゴリーⅢ': 'カテゴリーⅢ'
+    'カテゴリーⅠ': { label: 'カテゴリーⅠ', status: 'confirmed', source: 'mlitCurriculum' },
+    'カテゴリーⅡA': { label: 'カテゴリーⅡA', status: 'confirmed', source: 'mlitCurriculum' },
+    'カテゴリーⅡB': { label: 'カテゴリーⅡB', status: 'confirmed', source: 'mlitCurriculum' },
+    'カテゴリーⅢ': { label: 'カテゴリーⅢ', status: 'confirmed', source: 'mlitCurriculum' }
   },
   flags: {
-    'DID（人口集中地区）': 'DID（人口集中地区）の上空',
-    '空港周辺': '空港等の周辺空域',
-    '150m以上': '地表・水面から150m以上の空域',
-    '緊急用務空域': '緊急用務空域',
-    '夜間': '夜間飛行',
-    '目視外': '目視外飛行（VLOS外）',
-    '人・物件から30m未満': '人または物件から30m未満の飛行',
-    'イベント上空': 'イベント上空の飛行',
-    '危険物輸送': '危険物の輸送',
-    '物件投下': '物件の投下'
+    'DID（人口集中地区）': { label: '人・家屋の密集地域の上空', status: 'confirmed', source: 'fpaReasons', item: '飛行空域 項番3' },
+    '空港周辺': { label: '空港周辺', status: 'confirmed', source: 'fpaReasons', item: '飛行空域 項番1' },
+    '150m以上': { label: '地表・水面から150m以上の高さの空域', status: 'confirmed', source: 'fpaReasons', item: '飛行空域 項番2' },
+    '緊急用務空域': { label: '緊急用務空域', status: 'confirmed', source: 'fprAreas' },
+    '夜間': { label: '夜間の飛行', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番1' },
+    '目視外': { label: '目視外での飛行', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番2' },
+    '人・物件から30m未満': { label: '人・物件から30m未満の距離', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番3' },
+    'イベント上空': { label: '催し物上空の飛行', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番4' },
+    '危険物輸送': { label: '危険物の輸送', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番5' },
+    '物件投下': { label: '物件投下', status: 'confirmed', source: 'fpaReasons', item: '飛行方法 項番6' }
   },
   purpose: {
-    '空撮': '空撮',
-    '測量': '測量',
-    '農林水産業': '農薬散布・農林水産業',
-    '警備': '警備',
-    '報道取材': '報道取材',
-    '輸送・宅配': '物資輸送',
-    // 以下は DIPS 2.0 画面の選択肢を一次資料で確認できていないため「要確認」のままにする
-    'インフラ点検・保守': '要確認',
-    '設備メンテナンス': '要確認',
-    '環境調査': '要確認',
-    '研究開発': '要確認',
-    '訓練・練習': '要確認',
-    '趣味': '要確認',
-    'その他': '要確認'
+    '空撮': { label: '空撮', status: 'confirmed', source: 'fpaPurpose', item: '項番1' },
+    '測量': { label: '測量', status: 'confirmed', source: 'fpaPurpose', item: '項番5' },
+    '農林水産業': { label: '農林水産業', status: 'confirmed', source: 'fpaPurpose', item: '項番4' },
+    '警備': { label: '警備', status: 'confirmed', source: 'fpaPurpose', item: '項番3' },
+    '報道取材': { label: '報道取材', status: 'confirmed', source: 'fpaPurpose', item: '項番2' },
+    '輸送・宅配': { label: '輸送・宅配', status: 'confirmed', source: 'fpaPurpose', item: '項番10' },
+    'インフラ点検・保守': { label: 'インフラ点検・保守', status: 'confirmed', source: 'fpaPurpose', item: '項番8' },
+    '設備メンテナンス': { label: '設備メンテナス', status: 'confirmed', source: 'fpaPurpose', item: '項番7（公式表記に合わせる）' },
+    '環境調査': { label: '環境調査', status: 'confirmed', source: 'fpaPurpose', item: '項番6' },
+    '研究開発': { label: '研究開発', status: 'confirmed', source: 'fpaPurpose', item: '項番14' },
+    '訓練・練習': {
+      label: DIPS_REVIEW_LABEL,
+      status: 'review',
+      reason: '飛行の目的一覧（15項目）に該当なし。FPA/FPRに「訓練」「練習」の記載なし。DIPSは該当項目がない場合に限り「その他」＋自由記載のみ案内（FPA P.01-39）',
+      source: 'fpaPurpose'
+    },
+    '趣味': { label: '趣味', status: 'confirmed', source: 'fpaPurpose', item: '項番13' },
+    'その他': { label: 'その他', status: 'confirmed', source: 'fpaPurpose', item: '項番15' }
   },
   licenseType: {
-    '一等無人航空機操縦士': '一等無人航空機操縦士',
-    '二等無人航空機操縦士': '二等無人航空機操縦士',
-    'なし': 'なし（資格不要の飛行か確認）'
+    '一等無人航空機操縦士': { label: '一等無人航空機操縦士', status: 'confirmed', source: 'mlitLicense' },
+    '二等無人航空機操縦士': { label: '二等無人航空機操縦士', status: 'confirmed', source: 'mlitLicense' },
+    'なし': { label: 'なし（資格不要の飛行か確認）', status: 'internal', reason: 'D-log側の資格未保有状態を表す表示。DIPS画面の選択肢ではない' }
   },
   endorsement: {
-    '目視外飛行': '目視外飛行の限定解除',
-    '夜間飛行': '夜間飛行の限定解除',
-    '25kg以上': '25kg以上の限定解除'
+    '目視外飛行': {
+      label: '目視外飛行の限定解除',
+      status: 'unverified',
+      reason: 'DIPS画面の表示文言はスクリーンショット未確認。公式用語は「限定変更」（DIPS技能証明申請マニュアル・国土交通省技能証明ページ）。現行の「限定解除」表記を維持（確認日 2026-12-17）'
+    },
+    '夜間飛行': {
+      label: '夜間飛行の限定解除',
+      status: 'unverified',
+      reason: 'DIPS画面の表示文言はスクリーンショット未確認。公式用語は「限定変更」（DIPS技能証明申請マニュアル・国土交通省技能証明ページ）。現行の「限定解除」表記を維持（確認日 2026-12-17）'
+    },
+    '25kg以上': {
+      label: '25kg以上の限定解除',
+      status: 'unverified',
+      reason: 'DIPS画面の表示文言はスクリーンショット未確認。公式用語は「限定変更」（DIPS技能証明申請マニュアル・国土交通省技能証明ページ）。現行の「限定解除」表記を維持（確認日 2026-12-17）'
+    }
   },
   notificationStatus: {
-    not_required: '通報不要',
-    pending: '未通報',
-    notified: '通報済み',
-    notification_cancelled: '通報取消済み',
-    unknown: '通報状況不明'
+    not_required: { label: '通報不要', status: 'internal', reason: 'D-log内部の通報状況管理値。DIPS画面の選択肢ではない' },
+    pending: { label: '未通報', status: 'internal', reason: 'D-log内部の通報状況管理値。DIPS画面の選択肢ではない' },
+    notified: { label: '通報済み', status: 'internal', reason: 'D-log内部の通報状況管理値。DIPS画面の選択肢ではない' },
+    notification_cancelled: { label: '通報取消済み', status: 'internal', reason: 'D-log内部の通報状況管理値。DIPS画面の選択肢ではない' },
+    unknown: { label: '通報状況不明', status: 'internal', reason: 'D-log内部の通報状況管理値。DIPS画面の選択肢ではない' }
   }
 };
 
 /**
  * DIPS 正規ラベルへ変換する。未マッピング・空値の扱いを1か所に固定する。
+ * 対応表の各エントリは { label, status, source?, item?, reason? } を持つ。
  * @param {string} group DIPS_OPTION_MAP のキー
  * @param {string} value D-log 内部値
  * @return {string} 正規ラベル（空値は空文字、未マッピングは「要確認」）
@@ -3824,8 +3912,9 @@ function mapDipsLabel(group, value) {
   var table = DIPS_OPTION_MAP[group] || {};
   var key = String(value === null || value === undefined ? '' : value).trim();
   if (!key) return '';
-  var mapped = table[key];
-  return mapped === undefined ? DIPS_REVIEW_LABEL : mapped;
+  var entry = table[key];
+  if (entry === undefined) return DIPS_REVIEW_LABEL;
+  return entry && entry.label ? entry.label : DIPS_REVIEW_LABEL;
 }
 
 /** `YYYY-MM-DD` の日付部分を取り出す（不正は null） */
@@ -4171,8 +4260,8 @@ function buildApprovalSummary(input) {
       dipsBlock_('step2', 'STEP2 飛行詳細', [
         dipsItem_('airspace', '空域', a && a.airspace ? a.airspace : (flags.length ? restrictions : '')),
         dipsItem_('flightMethod', '飛行方法', a && a.flightMethod ? a.flightMethod : (endorsements ? endorsements : '')),
-        dipsItem_('altitude', '高度', f.altitudeText || DIPS_REVIEW_LABEL),
-        dipsItem_('speed', '速度', f.speedText || DIPS_REVIEW_LABEL),
+        dipsItem_('altitude', '飛行高度', f.altitudeText || DIPS_REVIEW_LABEL),
+        dipsItem_('speed', '飛行速度', f.speedText || DIPS_REVIEW_LABEL),
         dipsItem_('maxFlightMinutes', '最大飛行時間（諸元値）', dipsMinutesText_(f.maxFlightMinutes || d.maxFlightMinutes)),
         dipsItem_('coordination', '関係機関調整', a ? a.coordinationText : ''),
         dipsItem_('additionalStandards', '追加基準', a ? a.additionalStandardsText : '')
@@ -4251,8 +4340,8 @@ function buildNotificationSummary(input) {
         dipsItem_('departure', '出発地', f.takeoffPlace || ''),
         dipsItem_('destination', '目的地', f.landingPlace || f.takeoffPlace || ''),
         dipsItem_('duration', '所要時間', dipsMinutesText_(f.durationMin)),
-        dipsItem_('altitude', '高度', f.altitudeText || DIPS_REVIEW_LABEL),
-        dipsItem_('speed', '速度', f.speedText || DIPS_REVIEW_LABEL),
+        dipsItem_('altitude', '飛行高度', f.altitudeText || DIPS_REVIEW_LABEL),
+        dipsItem_('speed', '飛行速度', f.speedText || DIPS_REVIEW_LABEL),
         dipsItem_('maxFlightMinutes', '最大飛行時間（諸元値）', dipsMinutesText_(f.maxFlightMinutes || d.maxFlightMinutes))
       ]),
       dipsBlock_('aircraft', '機体・操縦者', [
@@ -5136,7 +5225,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.8.0-local',
+    version: '1.8.1-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,

@@ -61,6 +61,7 @@ const {
   buildDecisionSummary,
   buildSpecificChips,
   DIPS_OPTION_MAP,
+  DIPS_SOURCES,
   DIPS_REVIEW_LABEL,
   DIPS_EMPTY_LABEL,
   mapDipsLabel,
@@ -711,13 +712,72 @@ test('migrateStoreData_: schemaVersion=2 でも旧形式レコードは補完す
 
 test('mapDipsLabel: 未マッピングは「要確認」、空値は空文字（unnotified は使わない）', () => {
   assert.equal(mapDipsLabel('applicationType', 'individual'), '個別申請');
-  assert.equal(mapDipsLabel('manualType', '01'), '標準マニュアル01');
+  assert.equal(mapDipsLabel('manualType', '01'), '航空局標準マニュアル01');
   assert.equal(mapDipsLabel('notificationStatus', 'pending'), '未通報');
-  assert.equal(mapDipsLabel('purpose', '研究開発'), DIPS_REVIEW_LABEL);
+  assert.equal(mapDipsLabel('purpose', '研究開発'), '研究開発');
+  assert.equal(mapDipsLabel('purpose', '設備メンテナンス'), '設備メンテナス');
+  assert.equal(mapDipsLabel('purpose', '訓練・練習'), DIPS_REVIEW_LABEL);
   assert.equal(mapDipsLabel('purpose', '未知の目的'), DIPS_REVIEW_LABEL);
   assert.equal(mapDipsLabel('purpose', ''), '');
   assert.ok(JSON.stringify(plain(DIPS_OPTION_MAP)).indexOf('unnotified') === -1,
     '段階A確定の5値以外（unnotified）が対応表に混ざっています');
+});
+
+test('DIPS_OPTION_MAP: 確定ラベルと出典、要確認・未確認・内部値の属性を固定する', () => {
+  const map = plain(DIPS_OPTION_MAP);
+  const sources = plain(DIPS_SOURCES);
+
+  // 公式表記へ整合した既存確定ラベル
+  assert.equal(map.purpose['農林水産業'].label, '農林水産業');
+  assert.equal(map.purpose['輸送・宅配'].label, '輸送・宅配');
+  assert.equal(map.flags['DID（人口集中地区）'].label, '人・家屋の密集地域の上空');
+  assert.equal(map.flags['空港周辺'].label, '空港周辺');
+  assert.equal(map.flags['150m以上'].label, '地表・水面から150m以上の高さの空域');
+  assert.equal(map.flags['夜間'].label, '夜間の飛行');
+  assert.equal(map.flags['目視外'].label, '目視外での飛行');
+  assert.equal(map.flags['人・物件から30m未満'].label, '人・物件から30m未満の距離');
+  assert.equal(map.flags['イベント上空'].label, '催し物上空の飛行');
+  assert.equal(map.flags['物件投下'].label, '物件投下');
+  assert.equal(map.manualType['01'].label, '航空局標準マニュアル01');
+  assert.equal(map.manualType['02'].label, '航空局標準マニュアル02');
+
+  // 今回の Stage C-2a で確定した目的（設備メンテナンスは公式表記「設備メンテナス」）
+  ['インフラ点検・保守', '環境調査', '研究開発', '趣味', 'その他'].forEach((key) => {
+    assert.equal(map.purpose[key].status, 'confirmed', key);
+    assert.equal(map.purpose[key].label, key);
+  });
+  assert.equal(map.purpose['設備メンテナンス'].label, '設備メンテナス');
+  assert.equal(map.purpose['設備メンテナンス'].status, 'confirmed');
+
+  // 根拠が見つからないもの・画面スクショ未確認のものは属性で区別する
+  assert.equal(map.purpose['訓練・練習'].status, 'review');
+  assert.equal(map.purpose['訓練・練習'].label, DIPS_REVIEW_LABEL);
+  assert.ok(map.purpose['訓練・練習'].reason.length > 0);
+  assert.equal(map.applicationType.blanket_no_location.status, 'unverified');
+  assert.equal(map.endorsement['夜間飛行'].status, 'unverified');
+  assert.equal(map.licenseType['なし'].status, 'internal');
+  assert.equal(map.notificationStatus.pending.status, 'internal');
+
+  // 全エントリの必須属性と、confirmed の出典メタデータを検証
+  Object.keys(map).forEach((group) => {
+    Object.keys(map[group]).forEach((key) => {
+      const entry = map[group][key];
+      assert.ok(entry.label, group + '.' + key + ' に label がありません');
+      assert.ok(['confirmed', 'review', 'unverified', 'internal'].indexOf(entry.status) !== -1,
+        group + '.' + key + ' の status が不正です: ' + entry.status);
+      if (entry.status === 'confirmed') {
+        const src = sources[entry.source];
+        assert.ok(src, group + '.' + key + ' の source が DIPS_SOURCES にありません');
+        ['document', 'section', 'page', 'url', 'retrievedAt'].forEach((field) => {
+          assert.ok(src[field], group + '.' + key + ' の出典に ' + field + ' がありません');
+        });
+        assert.match(src.retrievedAt, /^\d{4}-\d{2}-\d{2}$/);
+      } else {
+        assert.ok(entry.reason && entry.reason.length >= 5,
+          group + '.' + key + ' に reason がありません');
+      }
+    });
+  });
 });
 
 test('formatDipsDate / formatDipsDateTime: DIPS表記に揃える', () => {
@@ -819,8 +879,18 @@ test('buildApprovalSummary: STEP構成・カテゴリー・ローカルPII表示
   const byKey = (key) => items.filter((i) => i.key === key)[0];
   assert.equal(byKey('licenseNo').value, 'JP1234567890');
   assert.equal(byKey('policyNo').value, 'POL-1');
-  assert.equal(byKey('purpose').value, DIPS_REVIEW_LABEL, '未確認の目的は要確認');
+  assert.equal(byKey('purpose').value, 'インフラ点検・保守', '確定済みの目的は正規ラベル');
+  assert.equal(byKey('restrictions').value, '人・家屋の密集地域の上空');
+  assert.equal(byKey('altitude').label, '飛行高度');
+  assert.equal(byKey('speed').label, '飛行速度');
   assert.match(byKey('specific').value, /特定飛行/);
+
+  const reviewSummary = buildApprovalSummary({
+    flight: { date: '2026-12-12', category: 'カテゴリーⅠ', purpose: '訓練・練習' }
+  });
+  const reviewItems = reviewSummary.blocks.flatMap((b) => plain(b.items));
+  assert.equal(reviewItems.filter((i) => i.key === 'purpose')[0].value, DIPS_REVIEW_LABEL,
+    '訓練・練習は要確認のまま');
 });
 
 test('buildNotificationSummary: 日時表記・30文字カウント・形状テキスト', () => {
@@ -842,6 +912,8 @@ test('buildNotificationSummary: 日時表記・30文字カウント・形状テ�
   assert.equal(byKey('planNameCount').value, '10/30文字');
   assert.match(byKey('shape').value, /半径: 100 m/);
   assert.equal(byKey('remoteId').value, '設定済み');
+  assert.equal(byKey('altitude').label, '飛行高度');
+  assert.equal(byKey('speed').label, '飛行速度');
   assert.match(byKey('coordinates').value, /35\.681236, 139\.767125/);
 });
 

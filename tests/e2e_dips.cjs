@@ -133,7 +133,36 @@ function buildDipsStore() {
     abortedAt: '2026-12-12 09:10:00',
     createdAt: '2026-12-12 08:00:00',
     updatedAt: '2026-12-12 09:10:00'
+  }, {
+    flightId: 'FLT-0003',
+    date: '2026-12-22',
+    pilotId: 'PLT-0001',
+    droneId: 'DRN-0001',
+    takeoffPlace: '訓練場所',
+    landingPlace: '訓練場所',
+    lat: 35.7,
+    lng: 139.7,
+    takeoffTime: '10:00',
+    landingTime: '10:30',
+    durationMin: 30,
+    specificFlags: [],
+    hasClearZone: true,
+    category: 'カテゴリーⅠ',
+    purpose: '訓練・練習',
+    safetyEvent: 'なし',
+    status: 'completed',
+    planStatus: 'flown',
+    logStatus: 'completed',
+    notificationStatus: 'not_required',
+    approvalId: '',
+    approvalNumber: '',
+    planName: '訓練飛行',
+    planForm: '手動',
+    maxFlightMinutes: 46,
+    createdAt: '2026-12-12 10:00:00',
+    updatedAt: '2026-12-12 10:00:00'
   }];
+  base.next.flight = 4;
   return base;
 }
 
@@ -227,6 +256,12 @@ async function main() {
       '初期表示が申請用ではありません');
     assert(modal.approvalText.indexOf('STEP3 機体・操縦者') !== -1, '申請用のSTEP3がありません');
     assert(modal.approvalText.indexOf('LIC-0001') !== -1, '技能証明番号がローカル表示されていません');
+    assert(modal.approvalText.indexOf('飛行高度') !== -1 &&
+      modal.approvalText.indexOf('飛行速度') !== -1, '飛行高度・飛行速度の項目名になっていません');
+    assert(modal.approvalText.indexOf('人・家屋の密集地域の上空') !== -1,
+      'DIDの公式表記ラベルが反映されていません');
+    assert(modal.approvalText.indexOf('航空局標準マニュアル01') !== -1,
+      'マニュアルの公式表記ラベルが反映されていません');
     assert(modal.copyButtons > 0 && modal.blockCopy >= 5, 'コピー導線が不足しています');
     assert(modal.disabledCopy > 0, '未入力項目のコピーが無効化されていません');
     assert(modal.scrollWidth <= modal.innerWidth, 'モーダルで横スクロールが発生しています');
@@ -317,6 +352,32 @@ async function main() {
     // 6) モーダルを閉じる
     await page.evaluate(() => document.querySelector('#modal-dips [data-close="modal-dips"]').click());
     await page.waitForFunction(() => document.querySelector('#modal-dips').classList.contains('hidden'));
+
+    // 6-2) 要確認の目的（訓練・練習）は正規ラベルでも要確認のまま強調表示する
+    await page.evaluate(() => document.querySelector('[data-dips-flight-id="FLT-0003"]').click());
+    await page.waitForFunction(() => {
+      const modal = document.querySelector('#modal-dips');
+      return modal && !modal.classList.contains('hidden') &&
+        document.querySelector('#dips-target').textContent.indexOf('FLT-0003') !== -1;
+    });
+    await page.evaluate(() => document.querySelector('[data-dips-view="approval"]').click());
+    await page.waitForFunction(() => !document.querySelector('#dips-approval').classList.contains('hidden'));
+    const review = await page.evaluate(() => {
+      const labels = Array.from(document.querySelectorAll('#dips-approval p.text-xs.font-semibold'));
+      const label = labels.filter((el) => el.textContent.trim() === '飛行目的')[0];
+      if (!label) return null;
+      const valueEl = label.parentElement.querySelector('p.whitespace-pre-wrap');
+      return {
+        value: valueEl ? valueEl.textContent.trim() : '',
+        cls: valueEl ? valueEl.className : ''
+      };
+    });
+    assert(review, '申請用サマリーに飛行目的がありません');
+    assert(review.value === '要確認', '訓練・練習が要確認になっていません: ' + review.value);
+    assert(review.cls.indexOf('bg-amber-50') !== -1, '要確認の強調表示がありません');
+    await page.evaluate(() => document.querySelector('#modal-dips [data-close="modal-dips"]').click());
+    await page.waitForFunction(() => document.querySelector('#modal-dips').classList.contains('hidden'));
+    console.log('6-2) 訓練・練習は要確認 / 公式表記の整合 OK');
 
     // 7) 設定タブの承認・保険マスタ（追加 → bootstrap 反映）
     await page.evaluate(() => {
