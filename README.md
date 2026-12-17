@@ -279,7 +279,7 @@ DIPS へ直接送信はせず、コピーして転記します（認証情報は
   - 4項目すべてを選択するまで保存はブロック（13項目の未入力と同じ扱い）。
   - NG を選ぶと警告を表示しますが、記録したうえで保存できます（飛行待機 `pre_flight_ready` も同様）。
   - 飛行記録に `fieldChecks` として保存し、同期 body には追加しません（端末内のみ）。v1.7.0 以前の飛行待機を再開した場合は検証をスキップします。
-- **backup PII 整合**: `/api/backup` へ送る前にクライアントで **氏名・技能証明番号・連絡先・保険証券番号・実施者名** を除去（`stripBackupPii_`）し、`/api/flight-records` の同期 body からも実施者名を外しました。BFF 側（0.8.0）でも POST / GET の両方で同じキーを除去します（二層防御）。既存の `data/backup.json` の扱いは `tools/cleanup_backup_pii.py`（既定 dry-run）で確認・削除できます。
+- **backup PII 整合**: `/api/backup` へ送る前にクライアントで **氏名・技能証明番号・連絡先・保険証券番号・実施者名・緊急連絡先** を除去（`stripBackupPii_`）し、`/api/flight-records` の同期 body からも実施者名を外しました。BFF 側（0.8.0）でも POST / GET の両方で同じキーを除去します（二層防御）。既存の `data/backup.json` の扱いは `tools/cleanup_backup_pii.py`（既定 dry-run、`--apply` は退避コピーを作らず件数と sha256 のみ記録）で確認・削除できます。
 
 ### アクションボタン（屋外向け）
 

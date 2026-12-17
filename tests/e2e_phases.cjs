@@ -1004,6 +1004,8 @@ async function main() {
         insuranceId: 'INSR-0001', company: 'テスト保険', policyNo: 'POL-SECRET-1',
         validFrom: '2026-01-01', validTo: '2027-01-01'
       });
+      db.approvals = db.approvals || [];
+      db.approvals.push({ approvalId: 'APR-0001', emergencyContact: 'EMERG-SECRET-1', notes: '河川敷' });
       localStorage.setItem(key, JSON.stringify(db));
       localStorage.setItem('drone-log:inspector', 'テスト 太郎');
     });
@@ -1020,7 +1022,7 @@ async function main() {
         localHasLicense: JSON.stringify(local).indexOf('LIC-0001') !== -1,
         backupKeys: Object.keys(backup),
         backupPilot: JSON.parse(backup['drone-log:mock:v1']).pilots[0],
-        backupHasPii: ['LIC-0001', 'POL-SECRET-1', 'テスト 太郎'].filter((s) => backupText.indexOf(s) !== -1),
+        backupHasPii: ['LIC-0001', 'POL-SECRET-1', 'EMERG-SECRET-1', 'テスト 太郎'].filter((s) => backupText.indexOf(s) !== -1),
         syncHasInspector: syncText.indexOf('inspector') !== -1
       };
     });

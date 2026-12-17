@@ -2803,11 +2803,12 @@ function summarizeFieldChecks(checks) {
 
 /**
  * BFF の /api/backup へ送らない個人情報。
+ * 氏名・技能証明番号・連絡先・保険証券番号・実施者名・緊急連絡先。
  * localStorage の JSON 文字列（drone-log:mock:v1 など）は再帰的にキーを除去し、
  * 実施者名だけを保持する drone-log:inspector キーは丸ごと落とす。
  * 入力は変更せず、新しいオブジェクトを返す。
  */
-var BACKUP_PII_KEYS = ['name', 'licenseNo', 'contact', 'policyNo', 'inspector'];
+var BACKUP_PII_KEYS = ['name', 'licenseNo', 'contact', 'policyNo', 'inspector', 'emergencyContact'];
 var BACKUP_PII_DROP_KEY = 'drone-log:inspector';
 
 function removePiiKeys_(node) {

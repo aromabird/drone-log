@@ -975,12 +975,14 @@ test('当日現場チェック: 4項目・未選択はブロック、NG は警�
   assert.equal(summarizeFieldChecks(ok).ng, 0);
 });
 
-test('stripBackupPii_: /api/backup へ PII（氏名・技能証明番号・連絡先・保険証券番号・実施者）を送らない', () => {
+test('stripBackupPii_: /api/backup へ PII（氏名・技能証明番号・連絡先・保険証券番号・実施者・緊急連絡先）を送らない', () => {
   const db = {
     pilots: [{ pilotId: 'PLT-0001', name: '山田 太郎', licenseNo: 'LIC-123', contact: '090-0000-0000', licenseType: '一等' }],
     insurances: [{ insuranceId: 'INSR-0001', company: 'A社', policyNo: 'POL-999' }],
+    approvals: [{ approvalId: 'APR-0001', emergencyContact: '090-9999-8888', notes: '河川敷' }],
     flights: [{
       flightId: 'FLT-0001',
+      emergencyContact: '090-9999-8888',
       pilotSnapshot: { pilotId: 'PLT-0001', name: '山田 太郎', licenseNo: 'LIC-123' },
       insuranceSnapshot: { insuranceId: 'INSR-0001', policyNo: 'POL-999' }
     }],
@@ -998,6 +1000,9 @@ test('stripBackupPii_: /api/backup へ PII（氏名・技能証明番号・連�
 
   assert.deepEqual(plain(restored.pilots), [{ pilotId: 'PLT-0001', licenseType: '一等' }]);
   assert.deepEqual(plain(restored.insurances), [{ insuranceId: 'INSR-0001', company: 'A社' }]);
+  // emergencyContact は承認・飛行の両方から除去する（他の項目は残す）
+  assert.deepEqual(plain(restored.approvals), [{ approvalId: 'APR-0001', notes: '河川敷' }]);
+  assert.equal(restored.flights[0].emergencyContact, undefined);
   assert.deepEqual(plain(restored.flights[0].pilotSnapshot), { pilotId: 'PLT-0001' });
   assert.deepEqual(plain(restored.flights[0].insuranceSnapshot), { insuranceId: 'INSR-0001' });
   assert.deepEqual(plain(restored.inspections[0]),
@@ -1009,10 +1014,11 @@ test('stripBackupPii_: /api/backup へ PII（氏名・技能証明番号・連�
   assert.equal(stripped['drone-log:last-pilot'], 'PLT-0001');
   assert.equal(stripped['drone-log:bff-base-url:v1'], 'https://example.ts.net');
   assert.ok(BACKUP_PII_KEYS.indexOf('licenseNo') !== -1 && BACKUP_PII_KEYS.indexOf('policyNo') !== -1);
+  assert.ok(BACKUP_PII_KEYS.indexOf('emergencyContact') !== -1);
 
   // 送信内容（JSON 全体）に PII の値が残らない
   const text = JSON.stringify(stripped);
-  ['LIC-123', 'POL-999', '090-0000-0000', '山田'].forEach((secret) => {
+  ['LIC-123', 'POL-999', '090-0000-0000', '090-9999-8888', '山田'].forEach((secret) => {
     assert.equal(text.indexOf(secret), -1, 'PII が残っています: ' + secret);
   });
 
