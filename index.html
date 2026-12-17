@@ -959,6 +959,40 @@
           </div>
         </section>
 
+        <!-- ステップ4b: 当日現場チェック（Phase 2 内・4項目） -->
+        <section class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200" aria-labelledby="field-checks-title">
+          <header class="mb-3 flex items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">4b</span>
+            <h2 id="field-checks-title" class="min-w-0 flex-1 text-base font-bold text-slate-900">当日現場チェック</h2>
+            <button type="button" class="help-btn" data-help="field-checks" aria-label="当日現場チェックの入力ポイントを開く">?</button>
+          </header>
+          <p class="text-xs leading-relaxed text-slate-500">飛行直前に4項目を確認します。未選択があると保存できません。「未確認・変化あり」等は警告を表示したうえで記録できます。</p>
+
+          <div class="mt-2 flex items-center justify-between">
+            <p class="text-sm text-slate-500">
+              <span id="field-checks-progress" class="num font-semibold text-slate-700">0 / 4</span> 項目 選択済み
+            </p>
+            <button type="button" id="btn-field-all-ok"
+                    class="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-teal-50 px-3 py-2 text-sm font-bold text-teal-700 hover:bg-teal-100">
+              <i class="fas fa-check-double" aria-hidden="true"></i>
+              すべて確認済み
+            </button>
+          </div>
+
+          <div id="field-checks" class="mt-2 divide-y divide-slate-100"></div>
+          <p class="err" data-error="field-checks"></p>
+
+          <div id="field-checks-warning" class="mt-2 hidden rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-200">
+            <strong>要確認:</strong> <span id="field-checks-warning-text"></span>
+            飛行判断を見直し、必要なら飛行を見送ってください。
+          </div>
+
+          <div class="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5">
+            <span class="text-xs font-semibold text-slate-600">現場チェック結果</span>
+            <span id="field-checks-result" class="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-600">未選択</span>
+          </div>
+        </section>
+
         <!-- フェーズ2直下: 飛行前点検の途中保存（フライト待機） -->
         <div class="mt-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-teal-200 no-print">
           <p class="flex items-start gap-1.5 text-xs font-semibold leading-relaxed text-slate-600">
@@ -1188,6 +1222,11 @@
             <i class="fas fa-file-csv" aria-hidden="true"></i>
             様式2・3 点検記録 CSV
           </button>
+          <button type="button" id="btn-csv-maintenance"
+                  class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 sm:col-span-2">
+            <i class="fas fa-screwdriver-wrench" aria-hidden="true"></i>
+            点検整備記録 CSV（専用）
+          </button>
           <button type="button" id="btn-export-excel"
                   class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2">
             <i class="fas fa-file-excel" aria-hidden="true"></i>
@@ -1269,8 +1308,8 @@
       <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <div class="mb-3 flex items-center justify-between">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">点検・整備の記録</h2>
-            <p class="text-sm text-slate-500">20時間定期点検・修理を記録</p>
+            <h2 class="text-lg font-bold text-slate-900">点検整備記録</h2>
+            <p class="text-sm text-slate-500">20時間定期点検・部品交換・修理・改造を記録</p>
           </div>
           <button type="button" id="btn-add-periodic"
                   class="inline-flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-200">
@@ -1872,7 +1911,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.7.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.8.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2053,21 +2092,37 @@
       </div>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="field">
-          <label for="periodic-type" class="block text-sm font-semibold text-slate-600"><i class="fas fa-screwdriver-wrench fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>種別</label>
+          <label for="periodic-type" class="block text-sm font-semibold text-slate-600"><i class="fas fa-screwdriver-wrench fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>種別 <span class="text-rose-500">*</span></label>
           <select id="periodic-type" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
             <option value="20時間定期点検">20時間定期点検</option>
+            <option value="部品交換">部品交換</option>
             <option value="修理">修理</option>
+            <option value="改造">改造</option>
           </select>
+          <p class="err" data-error="periodic-type"></p>
         </div>
         <div class="field">
-          <label for="periodic-date" class="block text-sm font-semibold text-slate-600"><i class="fas fa-calendar-day fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>実施日</label>
+          <label for="periodic-date" class="block text-sm font-semibold text-slate-600"><i class="fas fa-calendar-day fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>実施日 <span class="text-rose-500">*</span></label>
           <input id="periodic-date" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+          <p class="err" data-error="periodic-date"></p>
         </div>
+      </div>
+      <p id="periodic-remodel-note" class="hidden rounded-lg bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800 ring-1 ring-rose-200">
+        「改造」は機体の登録情報・申請条件（包括承認・飛行計画の通報）の見直しが必要になる場合があります。機体マスタと承認内容を確認してください。
+      </p>
+      <div class="field">
+        <label for="periodic-content" class="block text-sm font-semibold text-slate-600"><i class="fas fa-pen-to-square fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>内容 <span class="text-rose-500">*</span></label>
+        <textarea id="periodic-content" rows="2" placeholder="作業内容・交換部品など（例: プロペラ4本交換）" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></textarea>
+        <p class="err" data-error="periodic-content"></p>
+      </div>
+      <div class="field">
+        <label for="periodic-nextdue" class="block text-sm font-semibold text-slate-600"><i class="fas fa-calendar-plus fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>次回目安 <span class="text-xs font-normal text-slate-400">（任意）</span></label>
+        <input id="periodic-nextdue" type="text" placeholder="例: 2027-01-15 / あと20時間" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
       </div>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div class="field">
-          <label for="periodic-inspector" class="block text-sm font-semibold text-slate-600"><i class="fas fa-user-check fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>実施者 <span class="text-rose-500">*</span></label>
-          <input id="periodic-inspector" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+          <label for="periodic-inspector" class="block text-sm font-semibold text-slate-600"><i class="fas fa-user-check fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>実施者 <span class="text-xs font-normal text-slate-400">（任意・推奨）</span></label>
+          <input id="periodic-inspector" type="text" placeholder="例: 普施 太郎" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
           <p class="err" data-error="periodic-inspector"></p>
         </div>
         <div class="field">
@@ -2079,11 +2134,11 @@
         </div>
       </div>
       <div class="field">
-        <label for="periodic-memo" class="block text-sm font-semibold text-slate-600"><i class="fas fa-note-sticky fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>内容・備考</label>
-        <textarea id="periodic-memo" rows="3" placeholder="交換部品・整備内容など" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></textarea>
+        <label for="periodic-memo" class="block text-sm font-semibold text-slate-600"><i class="fas fa-note-sticky fa-fw mr-1.5 text-brand-600" aria-hidden="true"></i>メモ <span class="text-xs font-normal text-slate-400">（任意）</span></label>
+        <textarea id="periodic-memo" rows="2" placeholder="補足・備考など" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></textarea>
       </div>
       <p class="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-800">
-        「20時間定期点検」または「修理」を記録すると、その日以降の飛行時間を基準に点検時期を再計算します。
+        「20時間定期点検」または「修理」を記録すると、その日以降の飛行時間を基準に点検時期を再計算します。「部品交換」「改造」は記録のみで再計算しません。
       </p>
       <div class="flex flex-col gap-2 pt-1 sm:flex-row">
         <button type="button" data-close="modal-periodic" class="w-full min-h-[48px] rounded-xl border border-slate-300 py-3 text-base font-semibold text-slate-600 sm:flex-1">キャンセル</button>
@@ -2147,6 +2202,13 @@
         <div>
           飛行前（STEP 2）と飛行後（STEP 3）で同じ13項目を点検します。NG が1件でもある場合は「異常あり」になり、備考の記入が必要です。
           迷ったときは各項目の説明（機体全般・プロペラなど）を確認してください。
+        </div>
+      </details>
+      <details data-help-section="field-checks">
+        <summary><i class="fas fa-user-shield text-teal-600" aria-hidden="true"></i>当日現場チェック（4項目）</summary>
+        <div>
+          飛行直前に「緊急用務空域の当日確認」「人・車の状況変化」「補助者役割共有」「体調」を確認します。
+          4項目すべてを選択するまで保存はできません。「未確認・変化あり」等を選ぶと警告を表示しますが、記録したうえで保存できます。
         </div>
       </details>
       <details data-help-section="actual">
@@ -2621,6 +2683,193 @@ var FLIGHT_STATUS = {
   CANCELLED: 'cancelled'
 };
 var INSPECTION_TYPES = { PRE: '飛行前', POST: '飛行後' };
+
+/* ===== 段階C: 点検整備記録・当日現場チェック・backup PII 除去 =====
+ * 画面に依存しない純粋ロジック。ここへ DOM / localStorage 参照を持ち込まないこと。 */
+
+/** 点検整備記録の種別（現行の「20時間定期点検」「修理」に「部品交換」「改造」を追加） */
+var MAINTENANCE_TYPES = ['20時間定期点検', '部品交換', '修理', '改造'];
+/** 20時間（1200分）点検の基準日をリセットする種別（現行仕様を維持） */
+var PERIODIC_RESET_TYPES = ['20時間定期点検', '修理'];
+
+/** 点検整備記録の種別か */
+function isMaintenanceType(type) {
+  return MAINTENANCE_TYPES.indexOf(String(type || '')) !== -1;
+}
+
+/** 20時間点検の基準をリセットする種別か */
+function isPeriodicResetType(type) {
+  return PERIODIC_RESET_TYPES.indexOf(String(type || '')) !== -1;
+}
+
+/**
+ * 点検整備記録の入力検証。
+ * 実施日・種別・内容は必須、次回目安・実施者は任意（実施者・メモは任意推奨）。
+ *
+ * @param {Object} record { date, type, content }
+ * @return {Object} フィールド名 → メッセージ（空なら OK）
+ */
+function validateMaintenanceRecord_(record) {
+  var r = record || {};
+  var errors = {};
+  if (!String(r.date || '').trim()) errors.date = '実施日を入力してください。';
+  if (!isMaintenanceType(r.type)) errors.type = '種別を選択してください。';
+  if (!String(r.content || '').trim()) errors.content = '内容を入力してください。';
+  return errors;
+}
+
+/** 当日現場チェック（Phase 2）の4項目。未選択は保存をブロックし、NG は警告のみで保存可 */
+var FIELD_CHECK_ITEMS = [
+  {
+    id: 'emergencyAirspace',
+    label: '緊急用務空域の当日確認',
+    hint: '運航開始前に DIPS で当日の緊急用務空域を確認',
+    okLabel: '確認済み',
+    ngLabel: '未確認'
+  },
+  {
+    id: 'peopleVehicles',
+    label: '人・車の状況変化',
+    hint: '第三者・車両の接近や周辺状況の変化',
+    okLabel: '変化なし',
+    ngLabel: '変化あり'
+  },
+  {
+    id: 'helperRoles',
+    label: '補助者役割共有',
+    hint: '配置時の役割・連絡・監視範囲の共有',
+    okLabel: '共有済み',
+    ngLabel: '未共有'
+  },
+  {
+    id: 'health',
+    label: '体調',
+    hint: '操縦者の体調・睡眠・飲酒なし',
+    okLabel: '問題なし',
+    ngLabel: '不安あり'
+  }
+];
+var FIELD_CHECK_OK = 'OK';
+var FIELD_CHECK_NG = 'NG';
+
+/** 当日現場チェックを正規化する（定義済みの4項目・OK/NG だけを残す） */
+function normalizeFieldChecks_(checks) {
+  var source = checks || {};
+  var out = {};
+  FIELD_CHECK_ITEMS.forEach(function (item) {
+    var value = source[item.id];
+    if (value === FIELD_CHECK_OK || value === FIELD_CHECK_NG) out[item.id] = value;
+  });
+  return out;
+}
+
+/** 未選択の項目ラベルを返す（空配列なら保存可） */
+function fieldCheckMissing_(checks) {
+  var source = checks || {};
+  return FIELD_CHECK_ITEMS.filter(function (item) {
+    return source[item.id] !== FIELD_CHECK_OK && source[item.id] !== FIELD_CHECK_NG;
+  }).map(function (item) { return item.label; });
+}
+
+/** 当日現場チェックの結果を要約する（NG が1つでもあれば「要確認」） */
+function summarizeFieldChecks(checks) {
+  var source = checks || {};
+  var missing = fieldCheckMissing_(source);
+  var filled = FIELD_CHECK_ITEMS.length - missing.length;
+  if (missing.length) {
+    return {
+      total: FIELD_CHECK_ITEMS.length,
+      filled: filled,
+      ng: 0,
+      ngLabels: [],
+      missing: missing,
+      complete: false,
+      result: ''
+    };
+  }
+  var ngItems = FIELD_CHECK_ITEMS.filter(function (item) {
+    return source[item.id] === FIELD_CHECK_NG;
+  });
+  return {
+    total: FIELD_CHECK_ITEMS.length,
+    filled: filled,
+    ng: ngItems.length,
+    ngLabels: ngItems.map(function (item) { return item.label + '（' + item.ngLabel + '）'; }),
+    missing: [],
+    complete: true,
+    result: ngItems.length ? '要確認' : '問題なし'
+  };
+}
+
+/**
+ * BFF の /api/backup へ送らない個人情報。
+ * localStorage の JSON 文字列（drone-log:mock:v1 など）は再帰的にキーを除去し、
+ * 実施者名だけを保持する drone-log:inspector キーは丸ごと落とす。
+ * 入力は変更せず、新しいオブジェクトを返す。
+ */
+var BACKUP_PII_KEYS = ['name', 'licenseNo', 'contact', 'policyNo', 'inspector'];
+var BACKUP_PII_DROP_KEY = 'drone-log:inspector';
+
+function removePiiKeys_(node) {
+  if (Array.isArray(node)) return node.map(removePiiKeys_);
+  if (node === null || typeof node !== 'object') return node;
+  var copy = {};
+  Object.keys(node).forEach(function (key) {
+    if (BACKUP_PII_KEYS.indexOf(key) !== -1) return;
+    copy[key] = removePiiKeys_(node[key]);
+  });
+  return copy;
+}
+
+function stripBackupPii_(payload) {
+  var out = {};
+  Object.keys(payload || {}).forEach(function (key) {
+    if (key === BACKUP_PII_DROP_KEY) return;
+    var value = payload[key];
+    if (typeof value !== 'string') {
+      out[key] = value;
+      return;
+    }
+    var parsed;
+    try {
+      parsed = JSON.parse(value);
+    } catch (err) {
+      out[key] = value;
+      return;
+    }
+    if (parsed === null || typeof parsed !== 'object') {
+      out[key] = value;
+      return;
+    }
+    out[key] = JSON.stringify(removePiiKeys_(parsed));
+  });
+  return out;
+}
+
+/** 点検整備記録の専用 CSV（国交省様式1〜3とは混ぜない）のヘッダ */
+function maintenanceCsvHeader_() {
+  return ['記録ID', '実施日', '機体登録記号', '機種名（種類及び型式）', '種別',
+    '内容', '次回目安', '実施者', '結果', '備考', '飛行ID'];
+}
+
+/** 点検整備記録ビューの配列から CSV の行を組み立てる（旧記録は memo を内容として扱う） */
+function buildMaintenanceCsvRows_(items) {
+  return (items || []).map(function (i) {
+    return [
+      i.inspectionId || '',
+      i.inspectionDate || '',
+      i.registrationNo || '',
+      i.droneName || '',
+      i.type || '',
+      i.content || i.memo || '',
+      i.nextDue || '',
+      i.inspector || '',
+      i.result || '',
+      i.memo || '',
+      i.flightId || ''
+    ];
+  });
+}
 
 /* ===== 段階A: DIPS 2.0 三層モデル（Approval / FlightPlan / FlightLog） =====
  * 既存の `status`（pre_flight_ready / completed / cancelled）は互換のため残し、
@@ -4217,6 +4466,8 @@ var state = {
   entry: {
     type: '飛行前', preItems: {}, postItems: {}, durationTouched: false, saving: false,
     savingPreflight: false,
+    // 段階C: 当日現場チェック（4項目・OK/NG）。legacyFieldChecks は旧記録の再開時だけ true
+    fieldChecks: {}, legacyFieldChecks: false,
     // 現在表示中のフェーズ（1〜3）。ウィザードの現在地表示に使う。
     activePhase: 1,
     purpose: '空撮', flags: [], hasClearZone: true, category: null,
@@ -4648,7 +4899,8 @@ function mockDecorate(db) {
   });
 
   db.inspections.forEach(function (i) {
-    if (i.type !== '20時間定期点検' && i.type !== '修理') return;
+    // 20時間点検の基準日をリセットするのは定期点検・修理だけ（部品交換・改造は記録のみ）
+    if (!isPeriodicResetType(i.type)) return;
     if (!last[i.droneId] || i.inspectionDate > last[i.droneId]) last[i.droneId] = i.inspectionDate;
   });
 
@@ -4704,6 +4956,9 @@ function mockInspectionView(i, drone) {
     inspectionDate: i.inspectionDate,
     inspector: i.inspector || '',
     result: i.result,
+    // 段階C: 点検整備記録の内容・次回目安（旧記録は空文字）
+    content: i.content || '',
+    nextDue: i.nextDue || '',
     memo: i.memo || '',
     items: i.items || {},
     createdAt: i.createdAt || ''
@@ -4772,6 +5027,8 @@ function mockFlightItems(db, filter) {
       // 段階B: DIPS 転記用（端末内のみ）
       planName: row.planName || '',
       planForm: row.planForm || '',
+      // 段階C: 当日現場チェック（端末内のみ）
+      fieldChecks: normalizeFieldChecks_(row.fieldChecks),
       shape: normalizeDipsShape(row.shape),
       maxFlightMinutes: Number(row.maxFlightMinutes || 0),
       emergencyContact: row.emergencyContact || '',
@@ -4878,7 +5135,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.7.0-local',
+    version: '1.8.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -5052,6 +5309,35 @@ function mockBuildInspectionCsv(db, options) {
     mimeType: 'text/csv;charset=utf-8',
     empty: rows.length === 0,
     note: 'この端末に保存されたデータの CSV です。'
+  };
+}
+
+/**
+ * 点検整備記録の専用 CSV（国交省様式1〜3とは混ぜない）。
+ * 中止した飛行に紐づく記録は出力対象外（記録自体は端末に残す）。
+ */
+function mockBuildMaintenanceCsv(db, options) {
+  var o = options || {};
+  var cancelledFlightIds = {};
+  db.flights.forEach(function (f) {
+    if (isCancelled(f)) cancelledFlightIds[f.flightId] = true;
+  });
+  var items = mockGetInspections(db, o).items.filter(function (i) {
+    if (!isMaintenanceType(i.type)) return false;
+    return !(i.flightId && cancelledFlightIds[i.flightId]);
+  }).slice().reverse();
+  var headers = maintenanceCsvHeader_();
+  var rows = buildMaintenanceCsvRows_(items);
+
+  return {
+    ok: true,
+    count: rows.length,
+    columns: headers,
+    content: buildCsvText(headers, rows),
+    fileName: mockCsvName('dlog_maintenance_log', o.from, o.to),
+    mimeType: 'text/csv;charset=utf-8',
+    empty: rows.length === 0,
+    note: 'この端末に保存された点検整備記録の CSV です（国交省様式1〜3とは別出力）。'
   };
 }
 
@@ -5245,6 +5531,8 @@ function mockSaveFlight(payload) {
     approvalId: String(f.approvalId || (existing && existing.approvalId) || ''),
     approvalNumber: String(f.approvalNumber || (existing && existing.approvalNumber) || ''),
     coverage: normalizeCoverage(f.coverage || (existing && existing.coverage) || null),
+    // 段階C: 当日現場チェック（端末内のみ。BFF同期bodyには追加しない）
+    fieldChecks: normalizeFieldChecks_(f.fieldChecks || (existing && existing.fieldChecks) || {}),
     // 段階B: DIPS 転記用の計画情報（端末内のみ。BFF同期bodyには追加しない）
     planName: String(f.planName || (existing && existing.planName) || ''),
     planForm: String(f.planForm || (existing && existing.planForm) || ''),
@@ -5524,20 +5812,26 @@ function mockSaveInspectionRecord(payload) {
   var db = mockLoad();
   var p = payload || {};
   if (!p.droneId) throw new Error('機体を選択してください。');
-  if (!p.inspector) throw new Error('点検の実施者を入力してください。');
   if (!db.drones.some(function (d) { return d.droneId === p.droneId; })) {
     throw new Error('機体が見つかりません。');
   }
+  var errors = validateMaintenanceRecord_({ date: p.date, type: p.type, content: p.content });
+  if (errors.date) throw new Error(errors.date);
+  if (errors.type) throw new Error(errors.type);
+  if (errors.content) throw new Error(errors.content);
 
   var id = mockNextId(db, 'inspection', 'INS-');
   db.inspections.push({
     inspectionId: id,
     flightId: p.flightId || '',
     droneId: p.droneId,
-    type: p.type || '20時間定期点検',
+    type: p.type,
     inspectionDate: p.date || todayISO(),
-    inspector: p.inspector,
+    // 実施者・メモは任意（推奨）。空のままでも保存できる
+    inspector: String(p.inspector || '').trim(),
     result: p.result || '合格',
+    content: String(p.content || '').trim(),
+    nextDue: String(p.nextDue || '').trim(),
     memo: p.memo || '',
     items: {},
     createdAt: mockNow()
@@ -5548,7 +5842,7 @@ function mockSaveInspectionRecord(payload) {
     ok: true,
     inspectionId: id,
     drone: mockDecorate(db).filter(function (d) { return d.droneId === p.droneId; })[0] || null,
-    message: '点検記録を保存しました（' + id + '）。'
+    message: '点検整備記録を保存しました（' + id + '）。'
   };
 }
 
@@ -5795,7 +6089,8 @@ var MOCK = {
   saveInsurance: function (payload) { return mockSaveInsurance(payload); },
   saveApproval: function (payload) { return mockSaveApproval(payload); },
   buildDipsCsv: function (options) { return mockBuildDipsCsv(mockLoad(), options); },
-  buildInspectionCsv: function (options) { return mockBuildInspectionCsv(mockLoad(), options); }
+  buildInspectionCsv: function (options) { return mockBuildInspectionCsv(mockLoad(), options); },
+  buildMaintenanceCsv: function (options) { return mockBuildMaintenanceCsv(mockLoad(), options); }
 };
 /**
  * モック関数を非同期で呼ぶ（ローカル処理を画面更新と馴染ませるため 220ms 待つ）。
@@ -5831,6 +6126,7 @@ function renderAll() {
   renderDroneHint();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
   renderLogFromBootstrap();
   renderFleet();
   renderPeriodicList();
@@ -6382,7 +6678,8 @@ function setBackupBusy(busy) {
 function saveBackupToBff() {
   var payload;
   try {
-    payload = collectDroneLogStorage();
+    // 段階C: 技能証明番号・保険証券番号・氏名・連絡先・実施者名は BFF へ送らない
+    payload = stripBackupPii_(collectDroneLogStorage());
   } catch (err) {
     setBackupStatus(err.message, 'error');
     return;
@@ -6410,7 +6707,7 @@ function saveBackupToBff() {
     });
   }).then(function (data) {
     var savedAt = data.savedAt ? '（' + data.savedAt + '）' : '';
-    setBackupStatus('保存しました' + savedAt + '。' + count + '件のデータをBFFに保存しました。', 'success');
+    setBackupStatus('保存しました' + savedAt + '。' + count + '件のデータをBFFに保存しました（個人情報は除外）。', 'success');
     toast('BFFへバックアップを保存しました。', 'success');
   }).catch(function (err) {
     var message = err && err.message ? err.message : '通信に失敗しました';
@@ -6792,6 +7089,100 @@ function applyAllOk(scope) {
   renderInspectionItems(target);
 }
 
+/* ===== 段階C: 当日現場チェック（Phase 2・4項目） ===== */
+
+/** 4項目の OK/NG ボタンを描画する */
+function renderFieldChecks_() {
+  var host = $('#field-checks');
+  if (!host) return;
+  host.innerHTML = FIELD_CHECK_ITEMS.map(function (item) {
+    return '<div class="flex items-center justify-between gap-2 py-1.5" data-field-check-item="' + esc(item.id) + '">' +
+      '<div class="min-w-0">' +
+      '<p class="text-sm text-slate-700">' + esc(item.label) + '</p>' +
+      '<p class="text-xs text-slate-400">' + esc(item.hint) + '</p>' +
+      '</div>' +
+      '<div class="flex shrink-0 overflow-hidden rounded-lg border border-slate-200">' +
+      '<button type="button" data-field-check-btn="OK" class="min-h-[40px] px-3 py-2 text-sm font-bold text-slate-500 transition">' + esc(item.okLabel) + '</button>' +
+      '<button type="button" data-field-check-btn="NG" class="min-h-[40px] border-l border-slate-200 px-3 py-2 text-sm font-bold text-slate-500 transition">' + esc(item.ngLabel) + '</button>' +
+      '</div></div>';
+  }).join('');
+  FIELD_CHECK_ITEMS.forEach(function (item) { paintFieldCheckRow_(item.id); });
+  updateFieldChecksSummary_();
+}
+
+/** 1項目の OK / NG ボタンの見た目を state.entry.fieldChecks に合わせる */
+function paintFieldCheckRow_(id) {
+  var host = $('#field-checks');
+  if (!host) return;
+  var value = (state.entry.fieldChecks || {})[id] || '';
+  $$('[data-field-check-item]', host).forEach(function (row) {
+    if (row.getAttribute('data-field-check-item') !== id) return;
+    $$('button', row).forEach(function (btn) {
+      btn.classList.remove('item-ok', 'item-ng', 'text-slate-500');
+      if (btn.getAttribute('data-field-check-btn') === value) {
+        btn.classList.add(value === FIELD_CHECK_OK ? 'item-ok' : 'item-ng');
+      } else {
+        btn.classList.add('text-slate-500');
+      }
+    });
+  });
+}
+
+/** 進捗・結果バッジ・NG 時の警告を更新する */
+function updateFieldChecksSummary_() {
+  var summary = summarizeFieldChecks(state.entry.fieldChecks);
+  var progress = $('#field-checks-progress');
+  if (progress) progress.textContent = summary.filled + ' / ' + summary.total;
+
+  var badge = $('#field-checks-result');
+  if (badge) {
+    if (!summary.filled) {
+      badge.textContent = '未選択';
+      badge.className = 'rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-600';
+    } else if (!summary.complete) {
+      badge.textContent = '入力中';
+      badge.className = 'rounded-full bg-slate-200 px-3 py-1 text-sm font-bold text-slate-600';
+    } else if (summary.ng) {
+      badge.textContent = '要確認';
+      badge.className = 'rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-700';
+    } else {
+      badge.textContent = '問題なし';
+      badge.className = 'rounded-full bg-teal-100 px-3 py-1 text-sm font-bold text-teal-700';
+    }
+  }
+
+  var warning = $('#field-checks-warning');
+  if (warning) warning.classList.toggle('hidden', !(summary.complete && summary.ng));
+  var warningText = $('#field-checks-warning-text');
+  if (warningText && summary.complete && summary.ng) {
+    warningText.textContent = summary.ngLabels.join('、') + '。';
+  }
+  return summary;
+}
+
+/** 4項目すべてを「確認済み（OK）」にする */
+function applyAllFieldChecksOk_() {
+  state.entry.fieldChecks = {};
+  FIELD_CHECK_ITEMS.forEach(function (item) { state.entry.fieldChecks[item.id] = FIELD_CHECK_OK; });
+  state.entry.legacyFieldChecks = false;
+  renderFieldChecks_();
+}
+
+/**
+ * 当日現場チェックの入力検証。
+ * 未選択は保存をブロック（13項目の未入力と同じ扱い）、NG は警告のみで保存可。
+ * 旧データ（v1.7.0 以前の飛行待機）の再開時は legacyFieldChecks でスキップする。
+ */
+function validateFieldChecks_() {
+  if (state.entry.legacyFieldChecks) return {};
+  var missing = fieldCheckMissing_(state.entry.fieldChecks);
+  if (!missing.length) return {};
+  return {
+    'field-checks': '未確認の現場チェックが ' + missing.length + ' 件あります（' +
+      missing.join('、') + '）。'
+  };
+}
+
 /** 選択中の機体の点検状態をヒント表示する */
 function renderDroneHint() {
   var droneId = $('#flight-drone') ? $('#flight-drone').value : '';
@@ -6983,13 +7374,14 @@ function validateEntry() {
     validatePhase1(),
     validatePhase3(),
     validateInspection('pre'),
-    validateInspection('post')
+    validateInspection('post'),
+    validateFieldChecks_()
   );
 }
 
 /** 飛行前点検の途中保存（フライト待機）用の検証 */
 function validatePreflightSave() {
-  return mergeErrors_(validatePhase1(), validateInspection('pre'));
+  return mergeErrors_(validatePhase1(), validateInspection('pre'), validateFieldChecks_());
 }
 
 /** 点検1件分の保存ペイロード */
@@ -7047,15 +7439,18 @@ function buildPayload(status, flightId) {
       safetyEvent: {
         hasEvent: !!(safety && safety.value === 'event'),
         detail: $('#safety-detail').value.trim()
-      }
+      },
+      // 段階C: 当日現場チェック（4項目・未選択は validateFieldChecks_ でブロック）
+      fieldChecks: Object.assign({}, state.entry.fieldChecks || {})
     },
     inspections: inspections
   };
 }
 
-/** フェーズ2（飛行前点検）が入力済みか */
+/** フェーズ2（飛行前点検・当日現場チェック）が入力済みか */
 function phase2Complete_() {
-  return Object.keys(validateInspection('pre')).length === 0;
+  return Object.keys(validateInspection('pre')).length === 0 &&
+    Object.keys(validateFieldChecks_()).length === 0;
 }
 
 /** フェーズCTA（固定ドック）の定義 */
@@ -7295,6 +7690,8 @@ function resetEntryAfterSave() {
 
   state.entry.preItems = {};
   state.entry.postItems = {};
+  state.entry.fieldChecks = {};
+  state.entry.legacyFieldChecks = false;
   state.entry.flags = [];
   state.entry.hasClearZone = true;
   state.entry.durationTouched = false;
@@ -7319,6 +7716,7 @@ function resetEntryAfterSave() {
   renderSpecificFlags();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
   clearErrors($('#entry-form'));
 }
 
@@ -7368,6 +7766,8 @@ function clearFlightForm() {
   state.entry.type = '飛行前';
   state.entry.preItems = {};
   state.entry.postItems = {};
+  state.entry.fieldChecks = {};
+  state.entry.legacyFieldChecks = false;
   state.entry.flags = [];
   state.entry.hasClearZone = true;
   state.entry.durationTouched = false;
@@ -7407,6 +7807,7 @@ function clearFlightForm() {
   renderInspectionTypeButtons();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
   resetPhaseState_();
   clearErrors($('#entry-form'));
 }
@@ -7534,7 +7935,7 @@ function buildFlightRecordSyncBody_(item) {
       return {
         type: i.type,
         inspection_date: i.inspectionDate || '',
-        inspector: i.inspector || '',
+        // 実施者名（個人名）は BFF へ送らない（段階C: backup PII 整合）
         result: i.result || '合格',
         memo: i.memo || '',
         items: i.items || {}
@@ -7673,6 +8074,9 @@ function resumeFlight(flightId) {
   });
   state.entry.preItems = preItems;
   state.entry.postItems = {};
+  // 段階C: 旧記録（fieldChecks なし）の再開は現場チェックの検証をスキップする
+  state.entry.fieldChecks = normalizeFieldChecks_(f.fieldChecks);
+  state.entry.legacyFieldChecks = !f.fieldChecks || !Object.keys(f.fieldChecks).length;
 
   $('#flight-date').value = f.date || todayISO();
   if (f.pilotId) $('#flight-pilot').value = f.pilotId;
@@ -7698,6 +8102,7 @@ function resumeFlight(flightId) {
   renderCategoryCard();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
 
   renderPhase1Summary_();
   var s2 = $('#phase2-summary');
@@ -8012,6 +8417,7 @@ function captureDraft() {
       purpose: state.entry.purpose || '',
       preItems: Object.assign({}, state.entry.preItems),
       postItems: Object.assign({}, state.entry.postItems),
+      fieldChecks: Object.assign({}, state.entry.fieldChecks || {}),
       safety: safety ? safety.value : 'none',
       purposeOtherVisible: purposeOther ? !purposeOther.classList.contains('hidden') : false,
       durationTouched: !!state.entry.durationTouched
@@ -8030,7 +8436,8 @@ function draftHasInput_(draft) {
   if (hasValue) return true;
   var entry = (draft && draft.entry) || {};
   return Object.keys(entry.preItems || {}).length > 0 ||
-    Object.keys(entry.postItems || {}).length > 0;
+    Object.keys(entry.postItems || {}).length > 0 ||
+    Object.keys(entry.fieldChecks || {}).length > 0;
 }
 
 /** 下書きを即時保存する */
@@ -8098,6 +8505,8 @@ function restoreDraft(draft) {
   state.entry.purpose = entry.purpose || state.entry.purpose;
   state.entry.preItems = Object.assign({}, entry.preItems || {});
   state.entry.postItems = Object.assign({}, entry.postItems || {});
+  state.entry.fieldChecks = normalizeFieldChecks_(entry.fieldChecks);
+  state.entry.legacyFieldChecks = false;
   state.entry.resumeFlightId = draft.resumeFlightId || '';
   state.entry.durationTouched = !!entry.durationTouched;
 
@@ -8119,6 +8528,7 @@ function restoreDraft(draft) {
   renderCategoryCard();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
   updatePhaseWizard_();
   renderPhase1Summary_();
   clearDraft();
@@ -8691,11 +9101,13 @@ function searchLog(reset) {
 /**
  * CSV を生成してダウンロードする。
  *
- * @param {string} kind 'flight'（様式1）または 'inspection'（様式2・3）
+ * @param {string} kind 'flight'（様式1）/ 'inspection'（様式2・3）/ 'maintenance'（点検整備記録・専用）
  * @return {Promise<void>} 完了
  */
 function exportCsv(kind) {
-  var btn = kind === 'flight' ? $('#btn-csv-flight') : $('#btn-csv-inspection');
+  var btn = kind === 'flight'
+    ? $('#btn-csv-flight')
+    : kind === 'maintenance' ? $('#btn-csv-maintenance') : $('#btn-csv-inspection');
   var original = btn.innerHTML;
   btn.disabled = true;
   btn.textContent = 'CSVを作成中…';
@@ -8703,7 +9115,9 @@ function exportCsv(kind) {
   var filters = readFilters();
   var request = kind === 'flight'
     ? callLocal('buildDipsCsv', filters)
-    : callLocal('buildInspectionCsv', filters);
+    : kind === 'maintenance'
+      ? callLocal('buildMaintenanceCsv', filters)
+      : callLocal('buildInspectionCsv', filters);
 
   return request.then(function (res) {
     if (!res.count) {
@@ -8991,14 +9405,14 @@ function renderPilotList() {
 
 function renderPeriodicList() {
   var inspections = (state.data.inspections || []).filter(function (i) {
-    return i.type === '20時間定期点検' || i.type === '修理';
+    return isMaintenanceType(i.type);
   });
   var box = $('#periodic-list');
   if (!box) return;
 
   if (!inspections.length) {
     box.innerHTML = '<p class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">' +
-      '20時間定期点検・修理の記録はまだありません。</p>';
+      '点検整備の記録はまだありません。</p>';
     return;
   }
 
@@ -9010,6 +9424,8 @@ function renderPeriodicList() {
       ' <span class="font-mono text-xs font-normal text-slate-400">' + esc(i.inspectionId) + '</span></p>' +
       '<p class="mt-0.5 truncate text-sm text-slate-500">' + esc(fmtDateJP(i.inspectionDate)) +
       ' ・ ' + esc(i.droneName || i.droneId) + ' ・ 実施者 ' + esc(i.inspector || '—') + '</p>' +
+      (i.content ? '<p class="mt-0.5 text-xs text-slate-600">' + esc(i.content) + '</p>' : '') +
+      (i.nextDue ? '<p class="mt-0.5 text-xs text-slate-500">次回目安: ' + esc(i.nextDue) + '</p>' : '') +
       (i.memo ? '<p class="mt-0.5 text-xs text-slate-500">' + esc(i.memo) + '</p>' : '') +
       '</div>' +
       '<span class="shrink-0 rounded-full px-2 py-0.5 text-sm font-bold ' +
@@ -9114,13 +9530,24 @@ function openPeriodicModal(droneId) {
     return;
   }
   if (droneId) $('#periodic-drone').value = droneId;
-  $('#periodic-type').value = '20時間定期点検';
+  $('#periodic-type').value = MAINTENANCE_TYPES[0];
   $('#periodic-date').value = todayISO();
+  $('#periodic-content').value = '';
+  $('#periodic-nextdue').value = '';
   $('#periodic-inspector').value = lsGet(LS.INSPECTOR) || '';
   $('#periodic-result').value = '合格';
   $('#periodic-memo').value = '';
+  syncPeriodicTypeNote_();
   clearErrors($('#periodic-form'));
   openModal('modal-periodic');
+}
+
+/** 種別「改造」のときだけ注意喚起を表示する */
+function syncPeriodicTypeNote_() {
+  var note = $('#periodic-remodel-note');
+  var type = $('#periodic-type');
+  if (!note || !type) return;
+  note.classList.toggle('hidden', type.value !== '改造');
 }
 
 /** 機体フォーム送信 */
@@ -9211,9 +9638,15 @@ function handlePeriodicSubmit(ev) {
   var form = $('#periodic-form');
   var errors = {};
   if (!$('#periodic-drone').value) errors['periodic-drone'] = '機体を選択してください。';
-  if (!$('#periodic-inspector').value.trim()) {
-    errors['periodic-inspector'] = '実施者を入力してください。';
-  }
+  var type = $('#periodic-type').value;
+  var recordErrors = validateMaintenanceRecord_({
+    date: $('#periodic-date').value,
+    type: type,
+    content: $('#periodic-content').value
+  });
+  if (recordErrors.date) errors['periodic-date'] = recordErrors.date;
+  if (recordErrors.type) errors['periodic-type'] = recordErrors.type;
+  if (recordErrors.content) errors['periodic-content'] = recordErrors.content;
   if (Object.keys(errors).length) {
     showErrors(errors, form);
     return;
@@ -9226,15 +9659,22 @@ function handlePeriodicSubmit(ev) {
 
   callLocal('saveInspection', {
     droneId: $('#periodic-drone').value,
-    type: $('#periodic-type').value,
+    type: type,
     date: $('#periodic-date').value,
+    content: $('#periodic-content').value.trim(),
+    nextDue: $('#periodic-nextdue').value.trim(),
     inspector: $('#periodic-inspector').value.trim(),
     result: $('#periodic-result').value,
     memo: $('#periodic-memo').value.trim()
   }).then(function (res) {
-    lsSet(LS.INSPECTOR, $('#periodic-inspector').value.trim());
+    if ($('#periodic-inspector').value.trim()) {
+      lsSet(LS.INSPECTOR, $('#periodic-inspector').value.trim());
+    }
     closeModal('modal-periodic');
     toast(res.message, 'success');
+    if (type === '改造') {
+      toast('改造記録を保存しました。機体の登録情報・申請条件を確認してください。', 'warn');
+    }
     return loadBootstrap({ silent: true });
   }).catch(function (err) {
     toast(err.message || '保存に失敗しました。', 'error');
@@ -12913,6 +13353,25 @@ function handleDelegatedClick(ev) {
     return;
   }
 
+  var fieldBtn = target.closest('[data-field-check-btn]');
+  if (fieldBtn) {
+    var fieldRow = fieldBtn.closest('[data-field-check-item]');
+    if (!fieldRow) return;
+    var fieldId = fieldRow.getAttribute('data-field-check-item');
+    var fieldValue = fieldBtn.getAttribute('data-field-check-btn');
+    state.entry.fieldChecks = state.entry.fieldChecks || {};
+    if (state.entry.fieldChecks[fieldId] === fieldValue) {
+      delete state.entry.fieldChecks[fieldId];
+    } else {
+      state.entry.fieldChecks[fieldId] = fieldValue;
+    }
+    state.entry.legacyFieldChecks = false;
+    paintFieldCheckRow_(fieldId);
+    updateFieldChecksSummary_();
+    scheduleDraftSave();
+    return;
+  }
+
   var itemBtn = target.closest('[data-item-btn]');
   if (itemBtn) {
     var row = itemBtn.closest('[data-item]');
@@ -13080,6 +13539,17 @@ function bindEvents() {
     scheduleDraftSave();
     collapsePhase1ForPhase2_(false);
   });
+
+  var fieldAllOk = $('#btn-field-all-ok');
+  if (fieldAllOk) {
+    fieldAllOk.addEventListener('click', function () {
+      applyAllFieldChecksOk_();
+      scheduleDraftSave();
+    });
+  }
+
+  var periodicType = $('#periodic-type');
+  if (periodicType) periodicType.addEventListener('change', syncPeriodicTypeNote_);
   var allOkPost = $('#btn-all-ok-post');
   if (allOkPost) {
     allOkPost.addEventListener('click', function () {
@@ -13309,6 +13779,7 @@ function bindEvents() {
 
   $('#btn-csv-flight').addEventListener('click', function () { exportCsv('flight'); });
   $('#btn-csv-inspection').addEventListener('click', function () { exportCsv('inspection'); });
+  $('#btn-csv-maintenance').addEventListener('click', function () { exportCsv('maintenance'); });
   var exportExcelBtn = $('#btn-export-excel');
   if (exportExcelBtn) exportExcelBtn.addEventListener('click', downloadExcel);
 
@@ -13420,6 +13891,7 @@ function init() {
   renderCatalogControls();
   renderInspectionItems('pre');
   renderInspectionItems('post');
+  renderFieldChecks_();
 
   loadBootstrap().catch(function () {
     // エラーは loadBootstrap 内でトースト表示済み

@@ -78,7 +78,22 @@ const {
   buildDipsWarnings,
   dipsWarningCounts,
   dipsItemCopyValue,
-  buildDipsCopyText
+  buildDipsCopyText,
+  MAINTENANCE_TYPES,
+  PERIODIC_RESET_TYPES,
+  isMaintenanceType,
+  isPeriodicResetType,
+  validateMaintenanceRecord_,
+  FIELD_CHECK_ITEMS,
+  FIELD_CHECK_OK,
+  FIELD_CHECK_NG,
+  normalizeFieldChecks_,
+  fieldCheckMissing_,
+  summarizeFieldChecks,
+  BACKUP_PII_KEYS,
+  stripBackupPii_,
+  maintenanceCsvHeader_,
+  buildMaintenanceCsvRows_
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -896,5 +911,143 @@ test('buildDipsCopyText / dipsItemCopyValue: 役割分離と未入力の誤ペ�
   assert.match(all, /DIPS転記用サマリー（申請用サマリー）/);
   assert.match(all, /生成: 2026-12-12 10:00:00/);
   assert.match(all, /DIPSへは送信しません/);
+});
+
+/* ===== 段階C: 点検整備記録・当日現場チェック・backup PII 除去 ===== */
+
+test('点検整備の種別: 定期点検・修理だけが20時間基準をリセットする', () => {
+  assert.deepEqual(plain(MAINTENANCE_TYPES), ['20時間定期点検', '部品交換', '修理', '改造']);
+  assert.deepEqual(plain(PERIODIC_RESET_TYPES), ['20時間定期点検', '修理']);
+  assert.equal(isMaintenanceType('改造'), true);
+  assert.equal(isMaintenanceType('部品交換'), true);
+  assert.equal(isMaintenanceType('飛行前'), false, '日常点検（飛行前/飛行後）は点検整備記録ではない');
+  assert.equal(isMaintenanceType(''), false);
+  assert.equal(isPeriodicResetType('20時間定期点検'), true);
+  assert.equal(isPeriodicResetType('修理'), true);
+  assert.equal(isPeriodicResetType('改造'), false);
+  assert.equal(isPeriodicResetType('部品交換'), false);
+});
+
+test('validateMaintenanceRecord_: 実施日・種別・内容が必須、次回目安・実施者は任意', () => {
+  assert.deepEqual(plain(validateMaintenanceRecord_({ date: '2026-12-17', type: '改造', content: 'カメラ換装' })), {});
+  const empty = validateMaintenanceRecord_({});
+  assert.ok(empty.date && empty.type && empty.content);
+  const blankContent = validateMaintenanceRecord_({ date: '2026-12-17', type: '修理', content: '   ' });
+  assert.deepEqual(Object.keys(blankContent), ['content']);
+  const unknownType = validateMaintenanceRecord_({ date: '2026-12-17', type: '点検', content: 'x' });
+  assert.deepEqual(Object.keys(unknownType), ['type']);
+  // 次回目安・実施者が無くてもエラーにしない（任意）
+  assert.deepEqual(plain(validateMaintenanceRecord_({ date: '2026-12-17', type: '部品交換', content: 'プロペラ交換', nextDue: '', inspector: '' })), {});
+});
+
+test('当日現場チェック: 4項目・未選択はブロック、NG は警告つきで保存可', () => {
+  assert.equal(FIELD_CHECK_ITEMS.length, 4);
+  assert.deepEqual(plain(FIELD_CHECK_ITEMS.map((i) => i.id)),
+    ['emergencyAirspace', 'peopleVehicles', 'helperRoles', 'health']);
+  assert.deepEqual(plain(FIELD_CHECK_ITEMS.map((i) => i.label)),
+    ['緊急用務空域の当日確認', '人・車の状況変化', '補助者役割共有', '体調']);
+
+  // 未選択は missing に列挙される
+  assert.equal(fieldCheckMissing_({}).length, 4);
+  const partial = { emergencyAirspace: FIELD_CHECK_OK, peopleVehicles: FIELD_CHECK_OK, helperRoles: FIELD_CHECK_OK };
+  assert.deepEqual(plain(fieldCheckMissing_(partial)), ['体調']);
+  const partialSummary = summarizeFieldChecks(partial);
+  assert.equal(partialSummary.complete, false);
+  assert.equal(partialSummary.filled, 3);
+  assert.equal(partialSummary.result, '');
+
+  // 未知の値は未選択として扱う
+  assert.equal(fieldCheckMissing_({ emergencyAirspace: 'MAYBE' }).length, 4);
+  assert.deepEqual(plain(normalizeFieldChecks_({ emergencyAirspace: 'OK', unknown: 'OK', health: 'NG' })),
+    { emergencyAirspace: 'OK', health: 'NG' });
+
+  // すべて選択 + NG が1件 → 要確認（保存は可能）
+  const ng = { emergencyAirspace: FIELD_CHECK_OK, peopleVehicles: FIELD_CHECK_OK, helperRoles: FIELD_CHECK_OK, health: FIELD_CHECK_NG };
+  const ngSummary = summarizeFieldChecks(ng);
+  assert.equal(ngSummary.complete, true);
+  assert.equal(ngSummary.ng, 1);
+  assert.equal(ngSummary.result, '要確認');
+  assert.match(ngSummary.ngLabels[0], /体調（不安あり）/);
+
+  // すべて OK → 問題なし
+  const ok = { emergencyAirspace: 'OK', peopleVehicles: 'OK', helperRoles: 'OK', health: 'OK' };
+  assert.equal(summarizeFieldChecks(ok).result, '問題なし');
+  assert.equal(summarizeFieldChecks(ok).ng, 0);
+});
+
+test('stripBackupPii_: /api/backup へ PII（氏名・技能証明番号・連絡先・保険証券番号・実施者）を送らない', () => {
+  const db = {
+    pilots: [{ pilotId: 'PLT-0001', name: '山田 太郎', licenseNo: 'LIC-123', contact: '090-0000-0000', licenseType: '一等' }],
+    insurances: [{ insuranceId: 'INSR-0001', company: 'A社', policyNo: 'POL-999' }],
+    flights: [{
+      flightId: 'FLT-0001',
+      pilotSnapshot: { pilotId: 'PLT-0001', name: '山田 太郎', licenseNo: 'LIC-123' },
+      insuranceSnapshot: { insuranceId: 'INSR-0001', policyNo: 'POL-999' }
+    }],
+    inspections: [{ inspectionId: 'INS-0001', type: '飛行前', inspector: '山田 太郎', items: { '機体全般': 'OK' } }],
+    drones: [{ droneId: 'DRN-0001', modelName: 'テスト機' }]
+  };
+  const payload = {
+    'drone-log:mock:v1': JSON.stringify(db),
+    'drone-log:inspector': '山田 太郎',
+    'drone-log:last-pilot': 'PLT-0001',
+    'drone-log:bff-base-url:v1': 'https://example.ts.net'
+  };
+  const stripped = stripBackupPii_(payload);
+  const restored = JSON.parse(stripped['drone-log:mock:v1']);
+
+  assert.deepEqual(plain(restored.pilots), [{ pilotId: 'PLT-0001', licenseType: '一等' }]);
+  assert.deepEqual(plain(restored.insurances), [{ insuranceId: 'INSR-0001', company: 'A社' }]);
+  assert.deepEqual(plain(restored.flights[0].pilotSnapshot), { pilotId: 'PLT-0001' });
+  assert.deepEqual(plain(restored.flights[0].insuranceSnapshot), { insuranceId: 'INSR-0001' });
+  assert.deepEqual(plain(restored.inspections[0]),
+    { inspectionId: 'INS-0001', type: '飛行前', items: { '機体全般': 'OK' } });
+  assert.deepEqual(plain(restored.drones), [{ droneId: 'DRN-0001', modelName: 'テスト機' }]);
+
+  // drone-log:inspector キーは丸ごと落とす。非 JSON の値はそのまま残す
+  assert.equal(Object.prototype.hasOwnProperty.call(stripped, 'drone-log:inspector'), false);
+  assert.equal(stripped['drone-log:last-pilot'], 'PLT-0001');
+  assert.equal(stripped['drone-log:bff-base-url:v1'], 'https://example.ts.net');
+  assert.ok(BACKUP_PII_KEYS.indexOf('licenseNo') !== -1 && BACKUP_PII_KEYS.indexOf('policyNo') !== -1);
+
+  // 送信内容（JSON 全体）に PII の値が残らない
+  const text = JSON.stringify(stripped);
+  ['LIC-123', 'POL-999', '090-0000-0000', '山田'].forEach((secret) => {
+    assert.equal(text.indexOf(secret), -1, 'PII が残っています: ' + secret);
+  });
+
+  // 入力は変更しない
+  assert.match(payload['drone-log:mock:v1'], /LIC-123/);
+  assert.equal(payload['drone-log:inspector'], '山田 太郎');
+
+  // 壊れた JSON / 空入力でも落ちない
+  assert.deepEqual(plain(stripBackupPii_({ 'drone-log:x': '{broken' })), { 'drone-log:x': '{broken' });
+  assert.deepEqual(plain(stripBackupPii_(null)), {});
+});
+
+
+test('点検整備記録の専用 CSV: 実施日・種別・内容・次回目安を1行にし、旧記録は memo を内容にする', () => {
+  const headers = maintenanceCsvHeader_();
+  assert.deepEqual(plain(headers),
+    ['記録ID', '実施日', '機体登録記号', '機種名（種類及び型式）', '種別', '内容', '次回目安', '実施者', '結果', '備考', '飛行ID']);
+
+  const rows = buildMaintenanceCsvRows_([
+    {
+      inspectionId: 'INS-0002', inspectionDate: '2026-12-17', registrationNo: 'JU1234', droneName: 'テスト機',
+      type: '改造', content: 'カメラ換装', nextDue: '2027-03-01', inspector: '山田', result: '合格',
+      memo: '注記', flightId: ''
+    },
+    {
+      inspectionId: 'INS-0001', inspectionDate: '2026-11-01', registrationNo: 'JU1234', droneName: 'テスト機',
+      type: '20時間定期点検', content: '', nextDue: '', inspector: '', result: '合格',
+      memo: '旧記録の備考', flightId: ''
+    }
+  ]);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(plain(rows[0]),
+    ['INS-0002', '2026-12-17', 'JU1234', 'テスト機', '改造', 'カメラ換装', '2027-03-01', '山田', '合格', '注記', '']);
+  assert.equal(rows[1][5], '旧記録の備考', '旧記録は memo を内容として出力する');
+  assert.equal(rows[1][6], '');
+  assert.equal(rows[1][7], '');
 });
 

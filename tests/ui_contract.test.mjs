@@ -330,3 +330,49 @@ test('段階B: DIPS 転記モーダル・警告・コピー役割・PII非送信
   assert.match(HTML, /地図上の作図UIは段階C/);
 });
 
+test('段階C: 点検整備記録の専用出力・当日現場チェック・backup PII 除去を固定する', () => {
+  // P1: 点検整備記録モーダル（実施日・種別・内容必須、次回目安・実施者任意）と改造の注意喚起
+  const typeSelect = HTML.match(/<select id="periodic-type"[\s\S]*?<\/select>/);
+  assert.ok(typeSelect, '#periodic-type がありません');
+  const typeValues = Array.from(typeSelect[0].matchAll(/<option value="([^"]+)"/g), (m) => m[1]);
+  assert.deepEqual(typeValues, ['20時間定期点検', '部品交換', '修理', '改造']);
+  assert.match(HTML, /id="periodic-content"/);
+  assert.match(HTML, /id="periodic-nextdue"/);
+  assert.match(HTML, /id="periodic-remodel-note"/);
+  assert.match(JS, /function syncPeriodicTypeNote_/);
+  assert.match(JS, /validateMaintenanceRecord_\(\{/);
+  assert.match(JS, /type === '改造'/);
+
+  // 一覧は MAINTENANCE_TYPES で絞り込み、20時間基準のリセットは定期点検・修理だけ
+  assert.match(JS, /function renderPeriodicList\(\)[\s\S]{0,200}isMaintenanceType\(i\.type\)/);
+  assert.match(JS, /if \(!isPeriodicResetType\(i\.type\)\) return;/);
+
+  // 専用 CSV 出力（様式2・3と混ぜない）。中止飛行に紐づく記録は除外する
+  assert.match(HTML, /id="btn-csv-maintenance"/);
+  assert.match(JS, /function mockBuildMaintenanceCsv\(db, options\) \{[\s\S]*?cancelledFlightIds[\s\S]*?isMaintenanceType\(i\.type\)/);
+  assert.match(JS, /buildMaintenanceCsv: function \(options\) \{ return mockBuildMaintenanceCsv\(mockLoad\(\), options\); \}/);
+  assert.match(JS, /callLocal\('buildMaintenanceCsv', filters\)/);
+  assert.match(JS, /\$\('#btn-csv-maintenance'\)\.addEventListener\('click', function \(\) \{ exportCsv\('maintenance'\); \}\);/);
+
+  // P2(b): Phase 2 内に当日現場チェック4項目（未選択はブロック、NG は警告して保存可）
+  const phase2 = HTML.match(/<details id="phase2"[\s\S]*?<\/details>/);
+  assert.ok(phase2, '#phase2 がありません');
+  assert.match(phase2[0], /id="field-checks"/);
+  assert.match(phase2[0], /id="btn-field-all-ok"/);
+  assert.match(phase2[0], /id="field-checks-warning"/);
+  assert.match(JS, /function renderFieldChecks_\(\)[\s\S]{0,400}FIELD_CHECK_ITEMS\.map/);
+  assert.match(JS, /data-field-check-btn/);
+  assert.match(JS, /function validateFieldChecks_\(\)/);
+  assert.match(JS, /function validateEntry\(\)[\s\S]{0,300}validateFieldChecks_\(\)/);
+  assert.match(JS, /function validatePreflightSave\(\)[\s\S]{0,200}validateFieldChecks_\(\)/);
+  assert.match(JS, /function phase2Complete_\(\)[\s\S]{0,200}validateFieldChecks_\(\)/);
+  // ヘルプのボトムシートにセクションを追加している
+  assert.match(HTML, /data-help-section="field-checks"/);
+
+  // backup PII 整合: 送信前に stripBackupPii_ を通し、同期 body に実施者名を載せない
+  assert.match(JS, /payload = stripBackupPii_\(collectDroneLogStorage\(\)\);/);
+  const sync = JS.match(/function buildFlightRecordSyncBody_\(item\) \{[\s\S]*?\n\}/);
+  assert.ok(sync, 'buildFlightRecordSyncBody_ がありません');
+  assert.ok(!/inspector|licenseNo|policyNo|contact/.test(sync[0]), '同期bodyにPIIが混ざっています');
+});
+

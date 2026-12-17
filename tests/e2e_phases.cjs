@@ -173,6 +173,11 @@ function pageStubs(seed) {
       window.__bffCalls.push(body);
       return json({ ok: true, record: body });
     }
+    if (url.indexOf('/api/backup') !== -1) {
+      const body = JSON.parse((init && init.body) || '{}');
+      (window.__backupCalls = window.__backupCalls || []).push(body);
+      return json({ ok: true, bytes: 1, savedAt: '2026-12-17T10:00:00+09:00' });
+    }
     if (url.indexOf('/api/check-infrastructure') !== -1) {
       return json(window.__testInfra || {
         power_risk_detected: false,
@@ -523,6 +528,46 @@ async function main() {
     assert(resultOk === '合格', '一括OK後の結果表示が不正: ' + resultOk);
     console.log('4) 一括チェック / 異常時のみ備考欄 OK');
 
+    // 段階C: 当日現場チェック（未選択は保存をブロック → NG は警告 → 一括確認で保存可）
+    await page.evaluate(() => document.querySelector('#btn-save-preflight').click());
+    await waitFor(async () => page.evaluate(() => {
+      const box = document.querySelector('.err[data-error="field-checks"]');
+      return !!box && box.classList.contains('show');
+    }), { message: '現場チェック未選択のエラーが表示されません' });
+    const blocked = await page.evaluate(() => ({
+      flights: JSON.parse(localStorage.getItem('drone-log:mock:v1')).flights.length,
+      progress: document.querySelector('#field-checks-progress').textContent,
+      result: document.querySelector('#field-checks-result').textContent
+    }));
+    assert(blocked.flights === 0, '現場チェック未選択なのに保存されました');
+    assert(blocked.progress === '0 / 4' && blocked.result === '未選択',
+      '現場チェックの初期表示が不正: ' + JSON.stringify(blocked));
+
+    await page.evaluate(() => {
+      document.querySelector('#btn-field-all-ok').click();
+      const ng = document.querySelector('#field-checks [data-field-check-item="health"] [data-field-check-btn="NG"]');
+      ng.click();
+    });
+    const fcNg = await page.evaluate(() => ({
+      warningHidden: document.querySelector('#field-checks-warning').classList.contains('hidden'),
+      warningText: document.querySelector('#field-checks-warning-text').textContent,
+      result: document.querySelector('#field-checks-result').textContent,
+      progress: document.querySelector('#field-checks-progress').textContent
+    }));
+    assert(fcNg.warningHidden === false, 'NG 時に警告が表示されません');
+    assert(fcNg.result === '要確認', 'NG 時の結果表示が不正: ' + fcNg.result);
+    assert(fcNg.progress === '4 / 4', '現場チェックの進捗表示が不正: ' + fcNg.progress);
+    assert(fcNg.warningText.indexOf('体調') !== -1, '警告文に NG 項目が入っていません: ' + fcNg.warningText);
+
+    await page.evaluate(() => document.querySelector('#btn-field-all-ok').click());
+    const fcOk = await page.evaluate(() => ({
+      warningHidden: document.querySelector('#field-checks-warning').classList.contains('hidden'),
+      result: document.querySelector('#field-checks-result').textContent
+    }));
+    assert(fcOk.warningHidden === true && fcOk.result === '問題なし',
+      '一括確認後に結果が問題なしになりません: ' + JSON.stringify(fcOk));
+    console.log('4b) 当日現場チェック（未選択ブロック / NG警告 / 一括確認）OK');
+
     await page.click('#btn-save-preflight');
     await waitFor(async () => {
       const db = await page.evaluate(() => JSON.parse(localStorage.getItem('drone-log:mock:v1')));
@@ -869,6 +914,123 @@ async function main() {
     assert(restoredCancel.pending === 1, '取り消し後も待機件数が増えていません: ' + restoredCancel.pending);
     assert(!restoredCancel.hasRestore, '取り消し後も「中止を取り消す」が残っています');
     console.log('11) 中止（cancelled）: 理由必須 / カード・集計・CSV除外 / 取り消し OK');
+
+    // 12) 段階C: 点検整備記録（内容必須・次回目安任意・改造の注意喚起・専用 CSV）
+    await page.evaluate(() => document.querySelector('[data-tab="fleet"]').click());
+    await page.waitForFunction(() => !document.querySelector('#panel-fleet').classList.contains('hidden'));
+    await page.evaluate(() => document.querySelector('#btn-add-periodic').click());
+    await page.waitForFunction(() => !document.querySelector('#modal-periodic').classList.contains('hidden'));
+    const periodicOptions = await page.evaluate(() => Array.from(
+      document.querySelectorAll('#periodic-type option')).map((el) => el.value));
+    assert(periodicOptions.join('|') === '20時間定期点検|部品交換|修理|改造',
+      '点検整備の種別が不正です: ' + periodicOptions.join('|'));
+
+    // 内容が未入力なら保存できない（実施者・次回目安は任意）
+    await page.evaluate(() => {
+      const drone = document.querySelector('#periodic-drone');
+      drone.value = 'DRN-0001';
+      const content = document.querySelector('#periodic-content');
+      content.value = '   ';
+    });
+    await page.evaluate(() => document.querySelector('#periodic-save').click());
+    await waitFor(async () => page.evaluate(() => {
+      const box = document.querySelector('.err[data-error="periodic-content"]');
+      return !!box && box.classList.contains('show');
+    }), { message: '内容未入力のエラーが表示されません' });
+
+    // 「改造」は注意喚起を表示し、「部品交換」では出さない
+    await page.evaluate(() => {
+      const type = document.querySelector('#periodic-type');
+      type.value = '改造';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const remodelShown = await page.$eval('#periodic-remodel-note', (el) => !el.classList.contains('hidden'));
+    assert(remodelShown, '改造の注意喚起が表示されません');
+    await page.evaluate(() => {
+      const type = document.querySelector('#periodic-type');
+      type.value = '部品交換';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#periodic-content').value = 'プロペラ4本交換';
+      document.querySelector('#periodic-nextdue').value = '2027-01-15';
+      document.querySelector('#periodic-inspector').value = '';
+      document.querySelector('#periodic-memo').value = '';
+    });
+    const remodelHidden = await page.$eval('#periodic-remodel-note', (el) => el.classList.contains('hidden'));
+    assert(remodelHidden, '部品交換で改造の注意喚起が残っています');
+
+    await page.evaluate(() => document.querySelector('#periodic-save').click());
+    await waitFor(async () => page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      return db.inspections.some((i) => i.type === '部品交換' && i.content === 'プロペラ4本交換');
+    }), { message: '点検整備記録が保存されません' });
+    await waitFor(async () => page.evaluate(() => {
+      const el = document.querySelector('#periodic-list');
+      return !!el && el.textContent.indexOf('プロペラ4本交換') !== -1;
+    }), { message: '点検整備記録が一覧に表示されません' });
+
+    const maintenance = await page.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const saved = db.inspections.filter((i) => i.type === '部品交換')[0];
+      const list = document.querySelector('#periodic-list').textContent;
+      const csv = window.MOCK.buildMaintenanceCsv({});
+      return {
+        content: saved.content, nextDue: saved.nextDue, inspector: saved.inspector,
+        listHasDue: list.indexOf('次回目安: 2027-01-15') !== -1,
+        csvCount: csv.count, csvName: csv.fileName, csvText: csv.content,
+        csvColumns: csv.columns.join('|'),
+        csvHasRow: csv.content.indexOf('プロペラ4本交換') !== -1 && csv.content.indexOf('2027-01-15') !== -1,
+        csvHasChecklistColumns: csv.content.indexOf('点検項目:') !== -1
+      };
+    });
+    assert(maintenance.content === 'プロペラ4本交換' && maintenance.nextDue === '2027-01-15',
+      '保存内容が不正: ' + JSON.stringify(maintenance));
+    assert(maintenance.inspector === '', '実施者を空のまま保存できていません');
+    assert(maintenance.listHasDue, '一覧に次回目安が表示されていません');
+    assert(maintenance.csvCount === 1 && /dlog_maintenance_log_.*\.csv$/.test(maintenance.csvName),
+      '専用 CSV の件数・ファイル名が不正: ' + JSON.stringify(maintenance));
+    assert(maintenance.csvColumns === '記録ID|実施日|機体登録記号|機種名（種類及び型式）|種別|内容|次回目安|実施者|結果|備考|飛行ID',
+      '専用 CSV のヘッダが不正: ' + maintenance.csvColumns);
+    assert(maintenance.csvHasRow, '専用 CSV に記録の行がありません');
+    assert(!maintenance.csvHasChecklistColumns, '専用 CSV に日常点検13項目の列が混ざっています');
+    console.log('12) 点検整備記録（内容必須 / 改造注意 / 一覧 / 専用CSV）OK');
+
+    // 13) 段階C: /api/backup と /api/flight-records に PII（技能証明番号・保険証券番号・氏名・連絡先・実施者名）を送らない
+    // 端末内には PII があることを確認してから送信する
+    await page.evaluate(() => {
+      const key = 'drone-log:mock:v1';
+      const db = JSON.parse(localStorage.getItem(key));
+      db.insurances = db.insurances || [];
+      db.insurances.push({
+        insuranceId: 'INSR-0001', company: 'テスト保険', policyNo: 'POL-SECRET-1',
+        validFrom: '2026-01-01', validTo: '2027-01-01'
+      });
+      localStorage.setItem(key, JSON.stringify(db));
+      localStorage.setItem('drone-log:inspector', 'テスト 太郎');
+    });
+    await page.evaluate(() => saveBackupToBff());
+    await waitFor(async () => (await page.evaluate(() => (window.__backupCalls || []).length)) >= 1, {
+      message: '/api/backup への送信が行われません'
+    });
+    const pii = await page.evaluate(() => {
+      const local = JSON.parse(localStorage.getItem('drone-log:mock:v1'));
+      const backup = window.__backupCalls[window.__backupCalls.length - 1];
+      const backupText = JSON.stringify(backup);
+      const syncText = JSON.stringify(window.__bffCalls);
+      return {
+        localHasLicense: JSON.stringify(local).indexOf('LIC-0001') !== -1,
+        backupKeys: Object.keys(backup),
+        backupPilot: JSON.parse(backup['drone-log:mock:v1']).pilots[0],
+        backupHasPii: ['LIC-0001', 'POL-SECRET-1', 'テスト 太郎'].filter((s) => backupText.indexOf(s) !== -1),
+        syncHasInspector: syncText.indexOf('inspector') !== -1
+      };
+    });
+    assert(pii.localHasLicense, '前提: 端末内に技能証明番号がありません');
+    assert(pii.backupKeys.indexOf('drone-log:inspector') === -1, 'バックアップに drone-log:inspector が含まれています');
+    assert(pii.backupPilot.licenseNo === undefined && pii.backupPilot.name === undefined && pii.backupPilot.contact === undefined,
+      '/api/backup に操縦者の PII が含まれています: ' + JSON.stringify(pii.backupPilot));
+    assert(pii.backupHasPii.length === 0, '/api/backup の送信内容に PII が残っています: ' + pii.backupHasPii.join(','));
+    assert(!pii.syncHasInspector, '/api/flight-records の同期 body に inspector が含まれています');
+    console.log('13) backup PII 除去（端末内は保持 / 送信は除去）OK');
 
     assert(pageErrors.length === 0, 'ページ内でJSエラーが発生しました: ' + pageErrors.join(' / '));
     console.log('E2E PASSED');
