@@ -77,6 +77,13 @@ const {
   buildApprovalSummary,
   buildNotificationSummary,
   buildDipsWarnings,
+  MANUAL_MATCH_RULES,
+  MANUAL_MATCH_LABEL,
+  MANUAL_MATCH_DISCLAIMER,
+  MANUAL_MATCH_FLAG_ALIASES,
+  evaluateManualMatchMemo,
+  manualMatchFlagKeys_,
+  manualMatchFlagLabel_,
   dipsWarningCounts,
   dipsItemCopyValue,
   buildDipsCopyText,
@@ -1127,5 +1134,143 @@ test('点検整備記録の専用 CSV: 実施日・種別・内容・次回目�
   assert.equal(rows[1][5], '旧記録の備考', '旧記録は memo を内容として出力する');
   assert.equal(rows[1][6], '');
   assert.equal(rows[1][7], '');
+});
+
+/* --- マニュアル条件照合メモ（段階C-2b・表示専用） ------------------------- */
+
+/** 照合メモの評価に使う最小の入力（既定は共通ルールが何も出ない状態） */
+const memoInput = (over) => Object.assign({
+  manualType: '01', flags: [], hasClearZone: true, purpose: '空撮', emergencyContact: '090-0000-0000'
+}, over || {});
+
+test('MANUAL_MATCH_RULES: 宣言的テーブル（id一意・severity・出典キーが DIPS_SOURCES に存在・関数なし）', () => {
+  assert.ok(MANUAL_MATCH_RULES.length >= 14, 'ルール数が想定より少ない: ' + MANUAL_MATCH_RULES.length);
+  const seen = {};
+  MANUAL_MATCH_RULES.forEach((rule) => {
+    assert.ok(rule.id, 'id がありません');
+    assert.equal(!!seen[rule.id], false, 'id が重複しています: ' + rule.id);
+    seen[rule.id] = true;
+    assert.ok(rule.severity === 'red' || rule.severity === 'amber', rule.id + ' の severity が不正: ' + rule.severity);
+    assert.ok(Array.isArray(rule.manualTypes) && rule.manualTypes.length > 0, rule.id + ' の manualTypes が空です');
+    rule.manualTypes.forEach((t) => {
+      assert.ok(t === '01' || t === '02', rule.id + ' の manualTypes が不正: ' + t);
+    });
+    assert.ok(DIPS_SOURCES[rule.sourceKey], rule.id + ' の sourceKey が DIPS_SOURCES にありません: ' + rule.sourceKey);
+    assert.ok(rule.note && rule.sourceSection && rule.sourcePage, rule.id + ' に注記・出典が欠けています');
+    assert.match(rule.reviewedAtOrVersion, /^\d{4}-\d{2}-\d{2}$/, rule.id + ' の確認日が日付ではありません');
+    Object.keys(rule).forEach((key) => {
+      assert.notEqual(typeof rule[key], 'function', rule.id + ' に関数が入っています: ' + key);
+    });
+    assert.ok(rule.requires && typeof rule.requires === 'object', rule.id + ' に requires がありません');
+    Object.keys(rule.requires).forEach((key) => {
+      assert.ok(['flagsAll', 'flagsAny', 'purposes', 'clearZone', 'missingField'].includes(key),
+        rule.id + ' の requires に未知のキーがあります: ' + key);
+      assert.notEqual(typeof rule.requires[key], 'function', rule.id + ' の requires に関数が入っています: ' + key);
+    });
+  });
+  assert.ok(DIPS_SOURCES.mlitManual01 && DIPS_SOURCES.mlitManual02, '標準マニュアル01/02 の出典がありません');
+  assert.equal(DIPS_SOURCES.mlitManual01.version, '令和7年12月26日版');
+  assert.equal(DIPS_SOURCES.mlitManual02.version, '令和7年12月26日版');
+});
+
+test('evaluateManualMatchMemo: 02＋夜間＋目視外は赤（night_bvlos）、01 では 02 固有ルールを出さない', () => {
+  const r02 = evaluateManualMatchMemo(memoInput({ manualType: '02', flags: ['夜間', '目視外'] }));
+  assert.equal(r02.items[0].id, 'night_bvlos');
+  assert.equal(r02.items[0].severity, 'red');
+  assert.equal(r02.items[0].reason, '夜間＋目視外');
+  assert.equal(r02.counts.red, 1);
+  const ids02 = r02.items.map((item) => item.id);
+  assert.ok(ids02.includes('bvlos_helper'), '目視外の補助者ルールがありません: ' + ids02);
+  assert.ok(ids02.includes('night_setup'), '夜間の灯火・訓練ルールがありません: ' + ids02);
+
+  const r01 = evaluateManualMatchMemo(memoInput({ manualType: '01', flags: ['夜間', '目視外'] }));
+  const ids01 = r01.items.map((item) => item.id);
+  assert.ok(ids01.includes('night_bvlos'), '共通ルールが 01 で出ていません: ' + ids01);
+  ids01.forEach((id) => {
+    assert.ok(MANUAL_MATCH_RULES.filter((rule) => rule.id === id)[0].manualTypes.includes('01'),
+      '01 に 02 固有ルールが混ざっています: ' + id);
+  });
+});
+
+test('evaluateManualMatchMemo: 02のDID・空港周辺・150m以上・催し・趣味・研究開発は赤（対象外）', () => {
+  const redOf = (input) => evaluateManualMatchMemo(memoInput(input)).items
+    .filter((item) => item.severity === 'red').map((item) => item.id);
+
+  assert.deepEqual(plain(redOf({ manualType: '02', flags: ['DID（人口集中地区）', '夜間'] })), ['m02_did_night']);
+  assert.deepEqual(plain(redOf({ manualType: '02', flags: ['DID（人口集中地区）', '目視外'] })), ['m02_did_bvlos']);
+  assert.deepEqual(plain(redOf({ manualType: '02', flags: ['空港周辺'] })), ['m02_airspace_out_of_scope']);
+  assert.deepEqual(plain(redOf({ manualType: '02', flags: ['150m以上'] })), ['m02_airspace_out_of_scope']);
+  assert.deepEqual(plain(redOf({ manualType: '02', flags: ['イベント'] })), ['m02_event_out_of_scope']);
+  assert.deepEqual(plain(redOf({ manualType: '02', purpose: '趣味' })), ['m02_purpose_out_of_scope']);
+  assert.deepEqual(plain(redOf({ manualType: '02', purpose: '研究開発' })), ['m02_purpose_out_of_scope']);
+  // 01 では同じフラグでも 02 固有の赤は出ない（event は 01 の event_setup＝黄）
+  assert.deepEqual(plain(redOf({ manualType: '01', flags: ['イベント'] })), []);
+  const event01 = evaluateManualMatchMemo(memoInput({ manualType: '01', flags: ['イベント'] })).items;
+  assert.deepEqual(plain(event01.map((item) => item.id + ':' + item.severity)), ['event_setup:amber']);
+  const airport01 = evaluateManualMatchMemo(memoInput({ manualType: '01', flags: ['空港周辺'] })).items;
+  assert.deepEqual(plain(airport01.map((item) => item.id + ':' + item.severity)), ['airport_150m_contact:amber']);
+});
+
+test('evaluateManualMatchMemo: 立入管理なし・目視外・DID/30m・夜間・緊急連絡先未入力・危険物/物件投下を黄で拾う', () => {
+  const amberIds = (input) => evaluateManualMatchMemo(memoInput(input)).items
+    .filter((item) => item.severity === 'amber').map((item) => item.id);
+
+  assert.deepEqual(plain(amberIds({ hasClearZone: false })), ['clear_zone_not_applied']);
+  assert.deepEqual(plain(amberIds({ flags: ['目視外'] })), ['bvlos_helper']);
+  assert.deepEqual(plain(amberIds({ flags: ['DID（人口集中地区）'] })), ['did_30m_propguard']);
+  assert.deepEqual(plain(amberIds({ flags: ['人・物件から30m未満'] })), ['did_30m_propguard']);
+  assert.deepEqual(plain(amberIds({ flags: ['夜間'] })), ['night_setup']);
+  assert.deepEqual(plain(amberIds({ emergencyContact: '' })), ['emergency_contact_missing']);
+  assert.deepEqual(plain(amberIds({ flags: ['危険物輸送'] })), ['hazmat_drop_setup']);
+  assert.deepEqual(plain(amberIds({ flags: ['物件投下'] })), ['hazmat_drop_setup']);
+  // 入力済みなら未入力ルールは出ない
+  assert.deepEqual(plain(amberIds({ emergencyContact: '090-0000-0000' })), []);
+});
+
+test('evaluateManualMatchMemo: 承認未選択は 01/02 共通ルールだけ評価し、manualTypeMissing を立てる', () => {
+  const none = evaluateManualMatchMemo(memoInput({ manualType: '', flags: ['夜間', '目視外'] }));
+  assert.equal(none.manualTypeMissing, true);
+  assert.equal(none.manualType, '');
+  assert.ok(none.manualTypeMissingText);
+  const ids = none.items.map((item) => item.id);
+  assert.ok(ids.includes('night_bvlos'), '共通ルールが出ていません: ' + ids);
+
+  // 01/02 で異なるルール（02の対象外・01の空港周辺）は承認未選択では出さない
+  const airport = evaluateManualMatchMemo(memoInput({ manualType: '', flags: ['空港周辺'] }));
+  assert.equal(airport.items.length, 0);
+  assert.equal(airport.neutral, true);
+  assert.ok(airport.neutralText);
+});
+
+test('evaluateManualMatchMemo: キー入力とラベル入力は同じ結果、赤→黄の順、入力を変更せず PII を返さない', () => {
+  const byLabel = evaluateManualMatchMemo(memoInput({ manualType: '02', flags: ['夜間', '目視外', 'DID（人口集中地区）'] }));
+  const byKey = evaluateManualMatchMemo(memoInput({ manualType: '02', flags: ['night', 'bovlos', 'did'] }));
+  assert.deepEqual(plain(byLabel.items.map((item) => item.id)), plain(byKey.items.map((item) => item.id)));
+  assert.deepEqual(plain(manualMatchFlagKeys_(['夜間', 'bovlos', 'DID（人口集中地区）'])), ['night', 'bovlos', 'did']);
+
+  const ids = byLabel.items.map((item) => item.id + ':' + item.severity);
+  const firstAmber = ids.findIndex((v) => v.endsWith(':amber'));
+  const lastRed = ids.map((v) => v.endsWith(':red')).lastIndexOf(true);
+  assert.ok(lastRed < firstAmber, '赤が黄より前に並んでいません: ' + ids);
+
+  const input = memoInput({ manualType: '02', flags: ['夜間', '目視外'], emergencyContact: '090-1111-2222' });
+  const snapshot = JSON.stringify(input);
+  const result = evaluateManualMatchMemo(input);
+  assert.equal(JSON.stringify(input), snapshot, '入力オブジェクトを変更しています');
+  assert.equal(JSON.stringify(result).indexOf('090-1111-2222'), -1, '結果に緊急連絡先の値が含まれています');
+  assert.equal(manualMatchFlagLabel_('night'), '夜間');
+  assert.equal(manualMatchFlagLabel_('unknownKey'), 'unknownKey');
+});
+
+test('evaluateManualMatchMemo: ディスクレーマーを必ず返し、断定する文言を含まない', () => {
+  const result = evaluateManualMatchMemo(memoInput({ manualType: '02', flags: ['夜間', '目視外'], hasClearZone: false }));
+  assert.equal(result.disclaimer, MANUAL_MATCH_DISCLAIMER);
+  assert.equal(result.label, MANUAL_MATCH_LABEL);
+  assert.ok(result.disclaimer.indexOf('判定するものではありません') !== -1);
+  const text = JSON.stringify(MANUAL_MATCH_RULES.map((rule) => rule.note)) + JSON.stringify(result);
+  ['許可不要', '問題ありません', '飛行可能です', '安全です', 'OK'].forEach((word) => {
+    assert.equal(text.indexOf(word), -1, '断定表現が含まれています: ' + word);
+  });
+  assert.ok(MANUAL_MATCH_FLAG_ALIASES && MANUAL_MATCH_FLAG_ALIASES.night.includes('夜間'));
 });
 

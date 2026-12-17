@@ -400,3 +400,52 @@ test('段階C: 点検整備記録の専用出力・当日現場チェック・ba
   assert.ok(!/inspector|licenseNo|policyNo|contact/.test(sync[0]), '同期bodyにPIIが混ざっています');
 });
 
+test('段階C-2b: マニュアル条件照合メモは表示専用で、保存・同期の対象にしない', () => {
+  // 表示先: Phase 1（保存されない承認セレクタ付き）と DIPS 転記モーダル
+  assert.match(HTML, /<div id="phase1-manual-memo"/);
+  assert.match(HTML, /<select id="phase1-memo-approval"/);
+  assert.match(HTML, /照合メモ用の承認<span[^>]*>（保存されません）<\/span>/);
+  assert.match(HTML, /<div id="dips-manual-memo"/);
+  // Phase 1 は折りたたみ既定（モバイルのページ全高を抑える）で、見出しに件数を出す
+  assert.match(HTML, /<details id="phase1-memo-box" class="mt-1\.5">/);
+  assert.match(HTML, /<summary id="phase1-memo-summary"[^>]*>マニュアル条件照合メモ（要目視確認）を開く<\/summary>/);
+  assert.match(JS, /summary\.textContent = \(memo\.label \|\| MANUAL_MATCH_LABEL\) \+ ' 赤 '/);
+
+  // 純粋ロジックは DLOG_PURE 内にあり、DOM / ストレージ / 通信に触らない
+  const pure = HTML.match(/\/\* === DLOG_PURE_START === \*\/([\s\S]*?)\/\* === DLOG_PURE_END === \*\//);
+  assert.ok(pure, 'DLOG_PURE ブロックがありません');
+  assert.match(pure[1], /var MANUAL_MATCH_RULES = \[/);
+  assert.match(pure[1], /function evaluateManualMatchMemo\(input\)/);
+  const memoBlock = pure[1].slice(pure[1].indexOf('/* === 段階C-2b'));
+  assert.ok(memoBlock.length > 0, '照合メモの純粋ブロックがありません');
+  assert.ok(!/document\.|\$\(|localStorage|sessionStorage|fetch\(/.test(memoBlock),
+    '照合メモの純粋ロジックが DOM / ストレージ / 通信に触れています');
+
+  // 描画関数と配線（Phase 1 は renderCategoryCard、モーダルは renderDipsModal_ から呼ぶ）
+  assert.match(JS, /function renderManualMatchMemo_\(host, memo\)/);
+  assert.match(JS, /function renderPhase1ManualMatch_\(\)/);
+  assert.match(JS, /function refreshDipsManualMatch_\(approvalId\)/);
+  assert.match(JS, /renderManualMatchMemo_\(\$\('#dips-manual-memo'\), ctx\.manualMatch\);/);
+  assert.match(JS, /renderPhase1ManualMatch_\(\);\n  renderDecisionSummary\(\);/);
+  assert.match(JS, /phase1MemoApproval\.addEventListener\('change'/);
+  assert.match(JS, /state\.entry\.memoApprovalId = this\.value \|\| '';/);
+  assert.match(JS, /dipsApprovalSelect\.addEventListener\('change'[\s\S]{0,80}refreshDipsManualMatch_\(this\.value\)/);
+  assert.match(JS, /buildDipsContext_[\s\S]{0,1500}manualMatch: evaluateManualMatchMemo\(/);
+
+  // 保存・同期・下書きの対象にしない（ビルド用ペイロードと同期bodyに混ざらない）
+  const payload = JS.match(/function buildPayload\(status, flightId\) \{[\s\S]*?\n\}/);
+  assert.ok(payload, 'buildPayload がありません');
+  assert.ok(!/manualMatch|MANUAL_MATCH|memoApprovalId/.test(payload[0]), 'buildPayload に照合メモが混ざっています');
+  const syncBody = JS.match(/function buildFlightRecordSyncBody_\(item\) \{[\s\S]*?\n\}/);
+  assert.ok(syncBody, 'buildFlightRecordSyncBody_ がありません');
+  assert.ok(!/manualMatch|MANUAL_MATCH|memoApprovalId/.test(syncBody[0]), '同期bodyに照合メモが混ざっています');
+  const draft = JS.match(/function captureDraft\(\) \{[\s\S]*?\n\}/);
+  assert.ok(draft, 'captureDraft がありません');
+  assert.ok(!/manualMatch|MANUAL_MATCH|memoApprovalId/.test(draft[0]), '下書きに照合メモが混ざっています');
+
+  // 照合メモ用の承認IDは state.entry のメモリ上だけ（既定値は空文字）
+  assert.match(JS, /memoApprovalId: '',/);
+  assert.ok(!/localStorage[^\n]*manualMatch|manualMatch[^\n]*localStorage|lsSet\([^\n]*manualMatch/.test(JS),
+    '照合メモを localStorage に保存しています');
+});
+

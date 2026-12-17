@@ -267,6 +267,41 @@ async function main() {
     assert(modal.scrollWidth <= modal.innerWidth, 'モーダルで横スクロールが発生しています');
     console.log('2) 警告バナー / 申請用STEP / コピー導線 / 横スクロールなし OK');
 
+    // 2-2) 段階C-2b: マニュアル条件照合メモ（表示専用・承認切替で再評価・保存しない）
+    const memo = await page.evaluate(() => {
+      const host = document.querySelector('#dips-manual-memo');
+      return { text: host ? host.textContent : '', html: host ? host.innerHTML : '' };
+    });
+    assert(memo.text.indexOf('マニュアル条件照合メモ') !== -1, '照合メモが表示されていません');
+    assert(memo.text.indexOf('黄 1 件') !== -1, 'DID の黄1件がありません: ' + memo.text);
+    assert(memo.text.indexOf('該当条件: DID') !== -1, '該当条件がありません: ' + memo.text);
+    assert(memo.text.indexOf('令和7年12月26日版') !== -1, '出典の版がありません: ' + memo.text);
+    assert(memo.text.indexOf('判定するものではありません') !== -1, 'ディスクレーマーがありません');
+    assert(memo.html.indexOf('原文を開く') !== -1, '原文リンクがありません');
+
+    const memoAfter = await page.evaluate(() => {
+      const sel = document.querySelector('#dips-approval-select');
+      const before = sel.value;
+      sel.value = '';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const cleared = document.querySelector('#dips-manual-memo').textContent;
+      sel.value = before;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const restored = document.querySelector('#dips-manual-memo').textContent;
+      const stored = JSON.stringify(Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)));
+      return { cleared, restored, value: sel.value, stored: stored };
+    });
+    // 承認セレクタを空にしても、飛行に紐づく承認へフォールバックして照合を続ける
+    assert(memoAfter.cleared.indexOf('黄 1 件') !== -1,
+      '承認未選択時にフォールバックしていません: ' + memoAfter.cleared);
+    assert(memoAfter.cleared.indexOf('承認（マニュアル種別）が未選択') === -1,
+      '承認が紐づくのに未選択の案内が出ています: ' + memoAfter.cleared);
+    assert(memoAfter.value === 'APR-0001', '承認セレクタが元に戻っていません');
+    assert(memoAfter.restored.indexOf('黄 1 件') !== -1, '承認を戻しても再評価されません');
+    assert(memoAfter.stored.indexOf('manualMatch') === -1,
+      '照合メモが localStorage に保存されています');
+    console.log('2-2) 照合メモの表示 / 承認切替の再評価 / 保存しない OK');
+
     await page.screenshot({ path: SHOT_PATH });
 
     // 3) 通報用ビュー（計画名称30文字・日時・形状・ローカルPII）

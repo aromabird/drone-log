@@ -306,6 +306,38 @@ async function main() {
     assert(initialPhases.hasPhase1RunAll, 'フェーズ1内の再実行ボタンがありません');
     console.log('1b) 初期フェーズ / ウィザード / ワンタップCTA OK');
 
+    // 1c) 段階C-2b: Phase 1 のマニュアル条件照合メモ（承認セレクタは保存されない）
+    const phase1Memo = await page.evaluate(() => {
+      const host = document.querySelector('#phase1-manual-memo');
+      const sel = document.querySelector('#phase1-memo-approval');
+      const label = document.querySelector('label[for="phase1-memo-approval"]');
+      const stored = JSON.stringify(Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k)));
+      return {
+        text: host ? host.textContent : '',
+        optionCount: sel ? sel.options.length : 0,
+        selectInPhase1: !!(sel && sel.closest('#phase1')),
+        label: label ? label.textContent : '',
+        stored: stored
+      };
+    });
+    assert(phase1Memo.text.indexOf('マニュアル条件照合メモ') !== -1, '照合メモが Phase 1 にありません');
+    assert(phase1Memo.text.indexOf('承認（マニュアル種別）が未選択') !== -1,
+      '承認未選択の案内が出ていません: ' + phase1Memo.text);
+    assert(phase1Memo.text.indexOf('判定するものではありません') !== -1, 'ディスクレーマーがありません');
+    assert(phase1Memo.selectInPhase1, '照合メモ用の承認セレクタがフェーズ1にありません');
+    assert(phase1Memo.optionCount === 1, '承認未登録ではプレースホルダーだけのはず: ' + phase1Memo.optionCount);
+    assert(phase1Memo.label.indexOf('保存されません') !== -1, '保存されない旨の注記がありません: ' + phase1Memo.label);
+    assert(phase1Memo.stored.indexOf('memoApprovalId') === -1,
+      '照合メモ用の承認選択が localStorage に保存されています');
+    const memoBox = await page.$eval('#phase1-memo-box', (el) => ({
+      open: el.open,
+      summary: el.querySelector('summary').textContent
+    }));
+    assert(memoBox.open === false, '照合メモは折りたたみ既定のはず');
+    assert(memoBox.summary.indexOf('赤 0 件 / 黄 1 件') !== -1,
+      '見出しに件数が出ていません: ' + memoBox.summary);
+    console.log('1c) 照合メモ（Phase 1）の表示 / 承認未選択 / 保存されない OK');
+
     await page.$eval('#inspection-inspector', (el) => { el.value = 'テスト 太郎'; });
     await page.$eval('#inspection-post-inspector', (el) => { el.value = 'テスト 太郎'; });
 
@@ -496,6 +528,11 @@ async function main() {
     nightChecked = await page.$eval('#specific-flags input[data-key="night"]', (el) => el.checked);
     assert(nightChecked === true, '夜間の「夜間飛行」自動ONが効いていません');
 
+    // 段階C-2b: 夜間ONに追従して照合メモへ「夜間」の黄が増える
+    const memoWithNight = await page.$eval('#phase1-manual-memo', (el) => el.textContent);
+    assert(memoWithNight.indexOf('該当条件: 夜間') !== -1,
+      '夜間ONが照合メモに反映されていません: ' + memoWithNight);
+
     // 後続ステップへ影響させないよう手動で戻し、スタブも既定へ戻す
     await page.evaluate(() => {
       const input = document.querySelector('#specific-flags input[data-key="night"]');
@@ -505,6 +542,9 @@ async function main() {
       const toastRoot = document.querySelector('#toast');
       if (toastRoot) toastRoot.innerHTML = '';
     });
+    const memoAfterNight = await page.$eval('#phase1-manual-memo', (el) => el.textContent);
+    assert(memoAfterNight.indexOf('該当条件: 夜間') === -1,
+      '夜間OFF後も照合メモに夜間が残っています: ' + memoAfterNight);
     console.log('3b) 日の出/日の入り・薄明警告・夜間の片方向自動ON OK');
 
     // フェーズ2は初期状態で閉じているため、点検操作の前に開く。
