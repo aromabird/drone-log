@@ -449,3 +449,55 @@ test('段階C-2b: マニュアル条件照合メモは表示専用で、保存�
     '照合メモを localStorage に保存しています');
 });
 
+test('v1.10.0: ゴミデータ削除の導線・確認・tombstone を固定する', () => {
+  // 設定タブの入口とモーダル 2 種（1件確認 / まとめて整理）
+  assert.match(HTML, /<button type="button" id="btn-junk-open"/);
+  assert.match(HTML, /<div id="modal-delete-flight"/);
+  assert.match(HTML, /<button type="button" id="btn-delete-confirm"/);
+  assert.match(HTML, /<div id="modal-junk"/);
+  assert.match(HTML, /<button type="button" id="btn-junk-delete-all"/);
+  assert.match(HTML, /<button type="button" id="btn-junk-backup-save"/);
+  // MODAL_IDS に登録され、共通の閉じる処理の対象になっている
+  assert.match(JS, /var MODAL_IDS = \[[^\]]*'modal-delete-flight'[^\]]*'modal-junk'[^\]]*\];/);
+
+  // 一覧カードの削除ボタンは data-delete-flight-id で委譲処理へ渡す
+  assert.match(JS, /data-delete-flight-id="/);
+  assert.match(JS, /var deleteFlightBtn = target\.closest\('\[data-delete-flight-id\]'\);/);
+  assert.match(JS, /if \(deleteFlightId\) openDeleteFlightModal\(deleteFlightId\);/);
+  // 完了した記録はボタンを出さない・モーダルも開かない（classifyJunkFlight_ で判定）
+  assert.match(JS, /if \(classifyJunkFlight_\(f\)\) \{\n    actionButtons \+=/);
+  assert.match(JS, /if \(!kind\) \{\n    toast\('完了した飛行記録は削除できません。', 'warn'\);/);
+
+  // 削除対象の判定と tombstone は DLOG_PURE 内の純粋ロジック
+  const pure = HTML.match(/\/\* === DLOG_PURE_START === \*\/([\s\S]*?)\/\* === DLOG_PURE_END === \*/);
+  assert.ok(pure, 'DLOG_PURE ブロックがありません');
+  ['function classifyJunkFlight_', 'function summarizeJunkFlights_', 'function parseTombstones_',
+    'function mergeTombstones_', 'function addTombstone_', 'function isTombstoned_',
+    'function filterTombstonedFlights_', 'function filterTombstonedInspections_'
+  ].forEach((name) => assert.ok(pure[1].includes(name), 'DLOG_PURE に ' + name + ' がありません'));
+  const junkBlock = pure[1].slice(pure[1].indexOf('/* ===== v1.10.0: ゴミデータ削除'));
+  assert.ok(junkBlock.length > 0, 'ゴミデータ削除の純粋ブロックがありません');
+  ['document.', 'localStorage', 'sessionStorage', 'fetch('].forEach((bad) => {
+    assert.ok(!junkBlock.includes(bad), '純粋ロジックが ' + bad + ' に触れています');
+  });
+
+  // tombstone は専用キー（PII を含まない flightId・kind・deletedAt のみ）で保存する
+  assert.match(JS, /TOMBSTONES: 'drone-log:tombstones:v1'/);
+  assert.match(JS, /function mockDeleteFlight\(payload\)/);
+  assert.match(JS, /saveTombstones_\(addTombstone_\(loadTombstones_\(\)/);
+  // 読み込み時・バックアップ復元時に tombstone を除外・統合する
+  assert.match(JS, /db\.flights = filterTombstonedFlights_\(tombstones, db\.flights \|\| \[\]\)/);
+  assert.match(JS, /var mergedTombstones = mergeTombstones_\(lsGet\(LS\.TOMBSTONES\), data\[LS\.TOMBSTONES\] \|\| ''\)/);
+  assert.match(JS, /stored\.flights = filterTombstonedFlights_\(mergedTombstones, stored\.flights \|\| \[\]\)/);
+  // BFF の飛行記録APIへも削除を投げる（DELETE /api/flight-records/{id}）
+  assert.match(JS, /function deleteFlightRecordOnBff_\(flightId\)/);
+  assert.match(JS, /bffApiUrl\('\/api\/flight-records\/' \+ encodeURIComponent\(id\)\)/);
+  assert.match(JS, /method: 'DELETE'/);
+  // バックアップ保存は Promise を返す（整理モーダルの結果表示に使う）
+  assert.match(JS, /return Promise\.resolve\(\{ ok: false, message: err\.message \}\)/);
+  assert.match(JS, /var junkBackupBtn = \$\('#btn-junk-backup-save'\);/);
+
+  // フッターのバージョン表記を v1.10.0 に揃える
+  assert.match(HTML, /<span id="app-version">1\.10\.0<\/span>/);
+  assert.match(JS, /version: '1\.10\.0-local',/);
+});

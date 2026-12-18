@@ -101,7 +101,17 @@ const {
   BACKUP_PII_KEYS,
   stripBackupPii_,
   maintenanceCsvHeader_,
-  buildMaintenanceCsvRows_
+  buildMaintenanceCsvRows_,
+  TOMBSTONE_MAX,
+  JUNK_KIND,
+  classifyJunkFlight_,
+  summarizeJunkFlights_,
+  parseTombstones_,
+  mergeTombstones_,
+  addTombstone_,
+  isTombstoned_,
+  filterTombstonedFlights_,
+  filterTombstonedInspections_
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -1272,5 +1282,113 @@ test('evaluateManualMatchMemo: ディスクレーマーを必ず返し、断定�
     assert.equal(text.indexOf(word), -1, '断定表現が含まれています: ' + word);
   });
   assert.ok(MANUAL_MATCH_FLAG_ALIASES && MANUAL_MATCH_FLAG_ALIASES.night.includes('夜間'));
+});
+
+/* ===== v1.10.0: ゴミデータ削除（tombstone） ===== */
+
+test('classifyJunkFlight_: 下書き・飛行待機・中止だけを削除対象にし、完了と不明値は削除しない', () => {
+  assert.equal(classifyJunkFlight_({ status: 'pre_flight_ready', planStatus: 'ready', logStatus: 'ready' }), JUNK_KIND.PRE_FLIGHT_READY);
+  assert.equal(classifyJunkFlight_({ status: 'cancelled', planStatus: 'cancelled', logStatus: 'none' }), JUNK_KIND.CANCELLED);
+  assert.equal(classifyJunkFlight_({ status: 'pre_flight_ready', planStatus: 'draft', logStatus: 'none' }), JUNK_KIND.DRAFT);
+
+  // 完了を示す値はどれか1つでも当てはまれば削除対象外（安全側）
+  assert.equal(classifyJunkFlight_({ status: 'completed', planStatus: 'flown', logStatus: 'completed' }), '');
+  assert.equal(classifyJunkFlight_({ status: 'pre_flight_ready', logStatus: 'completed' }), '');
+  assert.equal(classifyJunkFlight_({ status: 'cancelled', planStatus: 'flown' }), '');
+  // 旧データ（status なし）・不明値は完了扱い
+  assert.equal(classifyJunkFlight_({}), '');
+  assert.equal(classifyJunkFlight_({ status: 'unknown-state' }), '');
+  assert.equal(classifyJunkFlight_(null), '');
+  assert.equal(classifyJunkFlight_(undefined), '');
+});
+
+test('summarizeJunkFlights_: 内訳と一覧を作り、完了は除外する', () => {
+  const summary = summarizeJunkFlights_([
+    { flightId: 'FLT-0001', date: '2026-11-01', takeoffPlace: '千葉県香取市', status: 'completed', planStatus: 'flown', logStatus: 'completed' },
+    { flightId: 'FLT-0002', date: '2026-11-02', takeoffPlace: '茨城県鹿嶋市', status: 'pre_flight_ready', planStatus: 'ready', logStatus: 'ready' },
+    { flightId: 'FLT-0003', date: '2026-11-03', takeoffPlace: '千葉県成田市', status: 'cancelled', planStatus: 'cancelled', logStatus: 'none' },
+    { flightId: 'FLT-0004', date: '2026-11-04', takeoffPlace: '', status: 'pre_flight_ready', planStatus: 'draft', logStatus: 'none' }
+  ]);
+  assert.deepEqual(plain(summary.counts), { total: 3, draft: 1, pre_flight_ready: 1, cancelled: 1 });
+  assert.deepEqual(plain(summary.items.map((it) => it.flightId + ':' + it.kind)), [
+    'FLT-0002:pre_flight_ready',
+    'FLT-0003:cancelled',
+    'FLT-0004:draft'
+  ]);
+  assert.equal(summary.items[0].place, '茨城県鹿嶋市');
+});
+
+test('parseTombstones_: 壊れた入力は空、余計な項目は捨て、重複を除き上限で古い方を落とす', () => {
+  assert.deepEqual(plain(parseTombstones_('')), { version: 1, items: [] });
+  assert.deepEqual(plain(parseTombstones_('not-json')), { version: 1, items: [] });
+  assert.deepEqual(plain(parseTombstones_({ items: 'x' })), { version: 1, items: [] });
+
+  const parsed = parseTombstones_(JSON.stringify({
+    version: 1,
+    items: [
+      { flightId: 'FLT-0002', kind: 'pre_flight_ready', deletedAt: '2026-12-18T10:00:00+09:00', name: '山田 太郎', inspector: '鈴木 花子' },
+      { flightId: 'FLT-0002', kind: 'cancelled', deletedAt: '2026-12-18T11:00:00+09:00' },
+      { flightId: '', kind: 'draft' },
+      { flightId: 'FLT-0003', kind: 'unknown-kind', deletedAt: '' }
+    ]
+  }));
+  assert.equal(parsed.items.length, 2);
+  assert.equal(parsed.items[0].flightId, 'FLT-0002');
+  assert.equal(parsed.items[0].kind, 'pre_flight_ready');
+  assert.equal(parsed.items[1].kind, 'deleted');
+  const text = JSON.stringify(parsed);
+  assert.equal(text.indexOf('山田'), -1, 'PII が tombstone に残っています');
+  assert.equal(text.indexOf('鈴木'), -1, 'PII が tombstone に残っています');
+
+  const many = [];
+  for (let i = 1; i <= TOMBSTONE_MAX + 5; i += 1) many.push({ flightId: 'FLT-' + i, kind: 'cancelled' });
+  const capped = parseTombstones_({ version: 1, items: many });
+  assert.equal(capped.items.length, TOMBSTONE_MAX);
+  assert.equal(capped.items[0].flightId, 'FLT-6');
+});
+
+test('addTombstone_ / mergeTombstones_ / isTombstoned_: 純粋に追加・統合し、重複を増やさない', () => {
+  const base = { version: 1, items: [] };
+  const added = addTombstone_(base, 'FLT-0002', 'pre_flight_ready', '2026-12-18T10:00:00+09:00');
+  assert.equal(base.items.length, 0, '元のオブジェクトを変更しています');
+  assert.equal(added.items.length, 1);
+  assert.equal(isTombstoned_(added, 'FLT-0002'), true);
+  assert.equal(isTombstoned_(added, 'FLT-9999'), false);
+
+  const again = addTombstone_(added, 'FLT-0002', 'cancelled', '2026-12-18T11:00:00+09:00');
+  assert.equal(again.items.length, 1, '同じ flightId を二重に登録しています');
+  assert.equal(again.items[0].kind, 'pre_flight_ready');
+
+  const merged = mergeTombstones_(added, JSON.stringify({
+    version: 1,
+    items: [
+      { flightId: 'FLT-0002', kind: 'cancelled' },
+      { flightId: 'FLT-0003', kind: 'cancelled' }
+    ]
+  }));
+  assert.deepEqual(plain(merged.items.map((it) => it.flightId)), ['FLT-0002', 'FLT-0003']);
+  assert.equal(merged.items[0].kind, 'pre_flight_ready', '先勝ちになっていません');
+});
+
+test('filterTombstonedFlights_ / filterTombstonedInspections_: 削除済みだけを除き、元の配列を変更しない', () => {
+  const tombstones = { version: 1, items: [{ flightId: 'FLT-0002', kind: 'pre_flight_ready', deletedAt: '' }] };
+  const flights = [
+    { flightId: 'FLT-0001', status: 'completed' },
+    { flightId: 'FLT-0002', status: 'pre_flight_ready' },
+    { flightId: 'FLT-0003', status: 'cancelled' }
+  ];
+  const kept = filterTombstonedFlights_(tombstones, flights);
+  assert.deepEqual(plain(kept.map((f) => f.flightId)), ['FLT-0001', 'FLT-0003']);
+  assert.equal(flights.length, 3, '元の配列を変更しています');
+
+  const inspections = [
+    { id: 'INS-0001', flightId: 'FLT-0001' },
+    { id: 'INS-0002', flightId: 'FLT-0002' },
+    { id: 'INS-0003', flightId: 'FLT-0003' }
+  ];
+  assert.deepEqual(plain(filterTombstonedInspections_(tombstones, inspections).map((i) => i.id)), ['INS-0001', 'INS-0003']);
+
+  // tombstone が空なら素通し（コピーを返す）
+  assert.deepEqual(plain(filterTombstonedFlights_('', flights).map((f) => f.flightId)), ['FLT-0001', 'FLT-0002', 'FLT-0003']);
 });
 

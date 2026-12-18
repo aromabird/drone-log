@@ -1880,6 +1880,29 @@
       </div>
 
 
+      <!-- ゴミデータ整理（下書き・飛行待機・中止） -->
+      <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+        <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
+          <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-lg text-white">
+            <i class="fas fa-trash-can" aria-hidden="true"></i>
+          </span>
+          <div>
+            <p class="text-sm font-bold uppercase tracking-wider text-rose-700">Clean up</p>
+            <h2 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">ゴミデータ整理</h2>
+          </div>
+        </div>
+
+        <p class="mt-4 text-base leading-relaxed text-slate-600">
+          下書き・飛行待機・中止のまま残った飛行記録（完了していない記録）を確認して削除します。完了した飛行記録は削除できません。削除した記録は元に戻せません。
+        </p>
+
+        <div class="mt-4">
+          <button type="button" id="btn-junk-open" class="w-full min-h-[48px] rounded-xl border border-rose-300 bg-white px-4 py-3 text-base font-bold text-rose-700 hover:bg-rose-50 sm:w-auto">
+            <i class="fas fa-broom mr-1.5" aria-hidden="true"></i>ゴミデータを確認する
+          </button>
+        </div>
+      </div>
+
       <!-- データの手動同期（バックアップ） -->
       <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <div class="flex items-center gap-3 border-b border-slate-200 pb-4">
@@ -1922,7 +1945,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.9.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.10.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2287,6 +2310,65 @@
   </div>
 </div>
 
+<!-- ===================== ゴミデータ削除の確認（v1.10.0） ===================== -->
+<div id="modal-delete-flight" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+  <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-xl">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <h3 id="delete-modal-title" class="text-lg font-bold text-slate-900">この記録を削除する</h3>
+      <button type="button" data-close="modal-delete-flight" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="space-y-3 p-4">
+      <input type="hidden" id="delete-flight-id">
+      <div class="rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-700">
+        <p class="font-bold text-slate-900" id="delete-target"></p>
+        <p class="mt-0.5 text-slate-500" id="delete-target-place"></p>
+      </div>
+      <p class="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold leading-relaxed text-rose-800">
+        <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>完了した飛行記録は削除できません。この操作は取り消せません（削除した記録は元に戻せません）。削除した記録IDは端末内に残り、バックアップから復元しても復活しないようにします。
+      </p>
+      <p id="delete-status" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm font-semibold leading-relaxed"></p>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <button type="button" data-close="modal-delete-flight" class="action-btn action-btn--stamp min-h-[48px] w-full">やめる</button>
+        <button type="button" id="btn-delete-confirm" class="action-btn action-btn--save min-h-[48px] w-full" data-busy-label="削除中…">削除する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ゴミデータ整理（下書き・飛行待機・中止） ===================== -->
+<div id="modal-junk" class="fixed inset-0 z-[65] hidden items-end justify-center bg-slate-900/60" role="dialog" aria-modal="true" aria-labelledby="junk-modal-title">
+  <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl">
+    <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div class="min-w-0">
+        <div class="mx-auto mb-1 h-1 w-9 rounded-full bg-slate-300"></div>
+        <h2 id="junk-modal-title" class="text-base font-black text-slate-900">ゴミデータ整理</h2>
+        <p class="text-xs leading-relaxed text-slate-500">下書き・飛行待機・中止の記録だけが対象です。完了した記録は表示されません。</p>
+      </div>
+      <button type="button" data-close="modal-junk" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="flex-1 space-y-3 overflow-y-auto p-4">
+      <p id="junk-summary" class="text-sm font-bold text-slate-700"></p>
+      <div id="junk-list" class="rounded-xl border border-slate-200"></div>
+      <p id="junk-empty" class="hidden rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-600">
+        削除できる記録はありません。
+      </p>
+      <p id="junk-status" role="status" aria-live="polite" class="hidden rounded-xl p-3 text-sm font-semibold leading-relaxed"></p>
+      <p class="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-900">
+        <i class="fas fa-circle-info mr-1" aria-hidden="true"></i>この操作は取り消せません。削除後もBFF側の控え（バックアップ・飛行記録API）に残っている場合は、「BFFへバックアップを保存」で揃えてください。
+      </p>
+    </div>
+    <div class="grid grid-cols-1 gap-2 border-t border-slate-200 p-4 sm:grid-cols-3">
+      <button type="button" id="btn-junk-backup-save" class="action-btn action-btn--stamp min-h-[48px] w-full">BFFへバックアップを保存</button>
+      <button type="button" id="btn-junk-delete-all" class="action-btn min-h-[48px] w-full border border-rose-300 bg-white text-rose-700 hover:bg-rose-50" data-busy-label="削除中…">まとめて削除</button>
+      <button type="button" data-close="modal-junk" class="action-btn action-btn--stamp min-h-[48px] w-full">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== DIPS 転記サマリー（申請用・通報用） ===================== -->
 <div id="modal-dips" class="fixed inset-0 z-[65] hidden items-end justify-center bg-slate-900/60" role="dialog" aria-modal="true" aria-labelledby="dips-title">
   <div class="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl">
@@ -2428,7 +2510,9 @@ var LS = {
   DRONE: 'drone-log:last-drone',
   INSPECTOR: 'drone-log:inspector',
   BFF_BASE: 'drone-log:bff-base-url:v1',
-  DRAFT: 'drone-log:draft:v1'
+  DRAFT: 'drone-log:draft:v1',
+  // v1.10.0: 削除済み flightId の控え（PII なし。バックアップ復元で復活させないため）
+  TOMBSTONES: 'drone-log:tombstones:v1'
 };
 
 var LIMIT_MINUTES = 1200;
@@ -4865,6 +4949,184 @@ function evaluateManualMatchMemo(input) {
   };
 }
 
+/* ===== v1.10.0: ゴミデータ削除（tombstone） =====
+ * 下書き・飛行待機・中止の「飛ばなかった記録」だけを削除対象とする。
+ * 完了（completed / logStatus=completed / planStatus=flown）と不明値は削除しない（安全側）。
+ * tombstone には flightId・kind・deletedAt だけを残す（PII を持たせない）。
+ */
+
+var TOMBSTONE_VERSION = 1;
+var TOMBSTONE_MAX = 5000;
+var JUNK_KIND = { DRAFT: 'draft', PRE_FLIGHT_READY: 'pre_flight_ready', CANCELLED: 'cancelled' };
+
+/**
+ * 飛行記録が削除対象（ゴミデータ）か判定する。
+ *
+ * @param {Object} row 飛行記録（flight 行または表示アイテム）
+ * @return {string} JUNK_KIND のいずれか。削除対象外・不明なら ''。
+ */
+function classifyJunkFlight_(row) {
+  if (!row || typeof row !== 'object') return '';
+  var raw = row.status === undefined || row.status === null ? '' : String(row.status);
+  var planStatus = String(row.planStatus || '');
+  var logStatus = String(row.logStatus || '');
+
+  // 完了の明示が1つでもあれば削除対象外（安全側）
+  if (raw === FLIGHT_STATUS.COMPLETED ||
+      logStatus === LOG_STATUS.COMPLETED ||
+      planStatus === PLAN_STATUS.FLOWN) {
+    return '';
+  }
+  // 下書き計画（FlightPlan のみ）は削除対象
+  if (planStatus === PLAN_STATUS.DRAFT) return JUNK_KIND.DRAFT;
+  // status 未設定・不明は旧データ＝完了扱い（安全側）
+  if (raw !== FLIGHT_STATUS.PRE_FLIGHT_READY && raw !== FLIGHT_STATUS.CANCELLED) return '';
+  if (raw === FLIGHT_STATUS.CANCELLED || planStatus === PLAN_STATUS.CANCELLED) return JUNK_KIND.CANCELLED;
+  return JUNK_KIND.PRE_FLIGHT_READY;
+}
+
+/**
+ * 削除対象（ゴミデータ）の内訳と一覧を作る。
+ *
+ * @param {Array<Object>} flights 飛行記録
+ * @return {Object} {counts: {total, draft, pre_flight_ready, cancelled}, items: [...]}
+ */
+function summarizeJunkFlights_(flights) {
+  var counts = { total: 0, draft: 0, pre_flight_ready: 0, cancelled: 0 };
+  var items = [];
+  (flights || []).forEach(function (f) {
+    if (!f || typeof f !== 'object') return;
+    var kind = classifyJunkFlight_(f);
+    if (!kind) return;
+    counts.total += 1;
+    counts[kind] = (counts[kind] || 0) + 1;
+    items.push({
+      flightId: String(f.flightId || ''),
+      kind: kind,
+      date: String(f.date || ''),
+      place: String(f.takeoffPlace || ''),
+      status: String(f.status || '')
+    });
+  });
+  return { counts: counts, items: items };
+}
+
+/** tombstone の kind を既知の値へ寄せる（未知は 'deleted'） */
+function normalizeTombstoneKind_(kind) {
+  var value = String(kind || '');
+  if (value === JUNK_KIND.DRAFT || value === JUNK_KIND.PRE_FLIGHT_READY || value === JUNK_KIND.CANCELLED) {
+    return value;
+  }
+  return 'deleted';
+}
+
+/**
+ * tombstone を正規化する（JSON 文字列・オブジェクトのどちらも可）。
+ * flightId 以外の項目は捨て、重複を除き、上限件数を超えた分は古い方から落とす。
+ *
+ * @param {string|Object} raw 生の tombstone
+ * @return {Object} {version: 1, items: [{flightId, kind, deletedAt}]}
+ */
+function parseTombstones_(raw) {
+  var src = raw;
+  if (typeof raw === 'string') {
+    try { src = JSON.parse(raw); } catch (err) { src = null; }
+  }
+  var out = { version: TOMBSTONE_VERSION, items: [] };
+  if (!src || typeof src !== 'object' || !Array.isArray(src.items)) return out;
+  var seen = {};
+  src.items.forEach(function (it) {
+    if (!it || typeof it !== 'object') return;
+    var flightId = String(it.flightId || '').trim();
+    if (!flightId || seen[flightId]) return;
+    seen[flightId] = true;
+    out.items.push({
+      flightId: flightId,
+      kind: normalizeTombstoneKind_(it.kind),
+      deletedAt: String(it.deletedAt || '')
+    });
+  });
+  if (out.items.length > TOMBSTONE_MAX) {
+    out.items = out.items.slice(out.items.length - TOMBSTONE_MAX);
+  }
+  return out;
+}
+
+/**
+ * 2つの tombstone を統合する（flightId 重複は先勝ち）。
+ *
+ * @param {string|Object} a 先行（ローカル等）
+ * @param {string|Object} b 後行（バックアップ等）
+ * @return {Object} 統合結果
+ */
+function mergeTombstones_(a, b) {
+  var out = { version: TOMBSTONE_VERSION, items: [] };
+  var seen = {};
+  [parseTombstones_(a), parseTombstones_(b)].forEach(function (t) {
+    t.items.forEach(function (it) {
+      if (seen[it.flightId]) return;
+      seen[it.flightId] = true;
+      out.items.push({ flightId: it.flightId, kind: it.kind, deletedAt: it.deletedAt });
+    });
+  });
+  if (out.items.length > TOMBSTONE_MAX) {
+    out.items = out.items.slice(out.items.length - TOMBSTONE_MAX);
+  }
+  return out;
+}
+
+/**
+ * tombstone に1件追加する（元のオブジェクトは変更しない）。
+ *
+ * @param {string|Object} tombstones 既存の tombstone
+ * @param {string} flightId 削除した flightId
+ * @param {string} kind JUNK_KIND
+ * @param {string} now 削除日時（ISO 文字列）
+ * @return {Object} 追加後の tombstone
+ */
+function addTombstone_(tombstones, flightId, kind, now) {
+  var base = parseTombstones_(tombstones);
+  var id = String(flightId || '').trim();
+  if (!id) return base;
+  var exists = base.items.some(function (it) { return it.flightId === id; });
+  if (!exists) {
+    base.items.push({
+      flightId: id,
+      kind: normalizeTombstoneKind_(kind),
+      deletedAt: String(now || '')
+    });
+    if (base.items.length > TOMBSTONE_MAX) {
+      base.items = base.items.slice(base.items.length - TOMBSTONE_MAX);
+    }
+  }
+  return base;
+}
+
+/** flightId が tombstone に含まれるか */
+function isTombstoned_(tombstones, flightId) {
+  var id = String(flightId || '');
+  if (!id) return false;
+  return parseTombstones_(tombstones).items.some(function (it) { return it.flightId === id; });
+}
+
+/** 削除済み（tombstone）の飛行記録を除いた配列を返す（元の配列は変更しない） */
+function filterTombstonedFlights_(tombstones, flights) {
+  var t = parseTombstones_(tombstones);
+  if (!t.items.length) return (flights || []).slice();
+  var dead = {};
+  t.items.forEach(function (it) { dead[it.flightId] = true; });
+  return (flights || []).filter(function (f) { return !f || !dead[String(f.flightId || '')]; });
+}
+
+/** 削除済み（tombstone）の飛行記録に紐づく点検記録を除いた配列を返す */
+function filterTombstonedInspections_(tombstones, inspections) {
+  var t = parseTombstones_(tombstones);
+  if (!t.items.length) return (inspections || []).slice();
+  var dead = {};
+  t.items.forEach(function (it) { dead[it.flightId] = true; });
+  return (inspections || []).filter(function (i) { return !i || !dead[String(i.flightId || '')]; });
+}
+
 /* === DLOG_PURE_END === */
 
 
@@ -4882,6 +5144,8 @@ var state = {
     version: ''
   },
   log: { items: [], total: 0, hasMore: false, loading: false },
+  // v1.10.0: ゴミデータ整理モーダルで読み込んだ全件（上限1000件）
+  junk: { items: [] },
   filters: { from: '', to: '', droneId: '', status: '', q: '' },
   entry: {
     type: '飛行前', preItems: {}, postItems: {}, durationTouched: false, saving: false,
@@ -5194,6 +5458,12 @@ function mockLoad() {
   }
   // 段階A: 旧データを三層モデルへ移行する（冪等。schemaVersion < 2 のときだけ書き戻す）
   if (migrateStoreData_(db)) mockSave(db);
+  // v1.10.0: 削除済み（tombstone）の記録は一覧・集計・同期の対象から外す
+  var tombstones = loadTombstones_();
+  if (tombstones.items.length) {
+    db.flights = filterTombstonedFlights_(tombstones, db.flights || []);
+    db.inspections = filterTombstonedInspections_(tombstones, db.inspections || []);
+  }
   return db;
 }
 
@@ -5557,7 +5827,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.9.0-local',
+    version: '1.10.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -6353,6 +6623,66 @@ function mockRestoreFlight(payload) {
   };
 }
 
+/* ===== ゴミデータ削除（v1.10.0） ===== */
+
+/** localStorage の tombstone を読む（壊れていれば空） */
+function loadTombstones_() {
+  return parseTombstones_(lsGet(LS.TOMBSTONES));
+}
+
+/** tombstone を保存する */
+function saveTombstones_(tombstones) {
+  return lsSet(LS.TOMBSTONES, JSON.stringify(parseTombstones_(tombstones)));
+}
+
+/**
+ * 下書き・飛行待機・中止の飛行記録を削除し、再発防止用の tombstone を残す。
+ * 完了（completed / logStatus=completed / planStatus=flown）と不明値は削除しない。
+ * 既に削除済み（tombstone あり）の場合は冪等に成功を返す。
+ *
+ * @param {Object} payload {flightId}
+ * @return {Object} 削除結果
+ */
+function mockDeleteFlight(payload) {
+  var db = mockLoad();
+  var p = payload || {};
+  var flightId = String(p.flightId || '').trim();
+  if (!flightId) throw new Error('削除する飛行記録のIDがありません。');
+
+  var target = db.flights.filter(function (x) { return x.flightId === flightId; })[0];
+  if (!target) {
+    if (isTombstoned_(loadTombstones_(), flightId)) {
+      return {
+        ok: true,
+        flightId: flightId,
+        alreadyDeleted: true,
+        kind: '',
+        removedInspections: 0,
+        message: 'この記録は既に削除されています（' + flightId + '）。'
+      };
+    }
+    throw new Error('削除する飛行記録が見つかりません: ' + flightId);
+  }
+
+  var kind = classifyJunkFlight_(target);
+  if (!kind) throw new Error('完了した飛行記録は削除できません（' + flightId + '）。');
+
+  var beforeInspections = db.inspections.length;
+  db.flights = db.flights.filter(function (x) { return x.flightId !== flightId; });
+  db.inspections = db.inspections.filter(function (i) { return i.flightId !== flightId; });
+  mockSave(db);
+  saveTombstones_(addTombstone_(loadTombstones_(), flightId, kind, mockNow()));
+
+  return {
+    ok: true,
+    flightId: flightId,
+    alreadyDeleted: false,
+    kind: kind,
+    removedInspections: beforeInspections - db.inspections.length,
+    message: 'ゴミデータを削除しました（' + flightId + '）。'
+  };
+}
+
 /**
  * 通報済みの中止について、DIPSで通報を削除した後に「通報取消済み」を記録する。
  * 飛行中止（FlightPlan=cancelled）とは別の状態として notificationStatus に保持する（追加制約3）。
@@ -6502,6 +6832,7 @@ var MOCK = {
   saveFlightRecord: function (payload) { return mockSaveFlight(payload); },
   cancelFlight: function (payload) { return mockCancelFlight(payload); },
   restoreFlight: function (payload) { return mockRestoreFlight(payload); },
+  deleteFlightRecord: function (payload) { return mockDeleteFlight(payload); },
   markNotificationCancelled: function (payload) { return mockMarkNotificationCancelled(payload); },
   updateNotificationStatus: function (payload) { return mockUpdateNotificationStatus(payload); },
   saveDipsPlanInfo: function (payload) { return mockSaveDipsPlanInfo(payload); },
@@ -7075,17 +7406,18 @@ function collectDroneLogStorage() {
   return data;
 }
 
+/** ステータス表示の配色クラス（backup / junk で共有） */
+function statusToneClass_(type) {
+  if (type === 'success') return 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200';
+  if (type === 'error') return 'bg-rose-50 text-rose-900 ring-1 ring-rose-200';
+  if (type === 'warn') return 'bg-amber-50 text-amber-900 ring-1 ring-amber-200';
+  return 'bg-slate-50 text-slate-700 ring-1 ring-slate-200';
+}
+
 function setBackupStatus(message, type) {
   var el = $('#backup-status');
   if (!el) return;
-  var tone = type === 'success'
-    ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
-    : type === 'error'
-      ? 'bg-rose-50 text-rose-900 ring-1 ring-rose-200'
-      : type === 'warn'
-        ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'
-        : 'bg-slate-50 text-slate-700 ring-1 ring-slate-200';
-  el.className = 'mt-3 rounded-xl p-3 text-sm font-semibold leading-relaxed ' + tone;
+  el.className = 'mt-3 rounded-xl p-3 text-sm font-semibold leading-relaxed ' + statusToneClass_(type);
   el.textContent = message;
 }
 
@@ -7096,7 +7428,11 @@ function setBackupBusy(busy) {
   });
 }
 
-/** 現在の localStorage を BFF の /api/backup へ保存する */
+/**
+ * 現在の localStorage を BFF の /api/backup へ保存する。
+ *
+ * @return {Promise<{ok: boolean, message: string}>} 保存結果（呼び出し側で結果表示に使える）
+ */
 function saveBackupToBff() {
   var payload;
   try {
@@ -7104,19 +7440,20 @@ function saveBackupToBff() {
     payload = stripBackupPii_(collectDroneLogStorage());
   } catch (err) {
     setBackupStatus(err.message, 'error');
-    return;
+    return Promise.resolve({ ok: false, message: err.message });
   }
 
   var count = Object.keys(payload).length;
   if (!count) {
-    setBackupStatus('保存するデータがありません。先に機体や操縦者を登録してください。', 'warn');
-    return;
+    var emptyMessage = '保存するデータがありません。先に機体や操縦者を登録してください。';
+    setBackupStatus(emptyMessage, 'warn');
+    return Promise.resolve({ ok: false, message: emptyMessage });
   }
 
   setBackupBusy(true);
   setBackupStatus('BFFへ保存しています…', 'info');
 
-  fetch(bffApiUrl('/api/backup'), {
+  return fetch(bffApiUrl('/api/backup'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -7129,13 +7466,17 @@ function saveBackupToBff() {
     });
   }).then(function (data) {
     var savedAt = data.savedAt ? '（' + data.savedAt + '）' : '';
-    setBackupStatus('保存しました' + savedAt + '。' + count + '件のデータをBFFに保存しました（個人情報は除外）。', 'success');
+    var message = '保存しました' + savedAt + '。' + count + '件のデータをBFFに保存しました（個人情報は除外）。';
+    setBackupStatus(message, 'success');
     toast('BFFへバックアップを保存しました。', 'success');
+    return { ok: true, message: message };
   }).catch(function (err) {
     var message = err && err.message ? err.message : '通信に失敗しました';
     setBackupStatus('保存できませんでした: ' + message + '。BFFの起動・接続先・Chromeのローカルネットワーク許可を確認してください。', 'error');
-  }).then(function () {
+    return { ok: false, message: message };
+  }).then(function (result) {
     setBackupBusy(false);
+    return result;
   });
 }
 
@@ -7170,6 +7511,27 @@ function restoreBackupFromBff() {
       throw new Error('BFFにバックアップがありません。先に「BFFへデータを保存」を実行してください。');
     }
 
+    // v1.10.0: 削除済み（tombstone）はローカルとバックアップを統合し、旧バックアップから復活させない
+    var mergedTombstones = mergeTombstones_(lsGet(LS.TOMBSTONES), data[LS.TOMBSTONES] || '');
+    var restored = {};
+    entries.forEach(function (key) { restored[key] = data[key]; });
+    if (restored[LS.MOCK] && mergedTombstones.items.length) {
+      try {
+        var stored = JSON.parse(restored[LS.MOCK]);
+        if (stored && typeof stored === 'object') {
+          stored.flights = filterTombstonedFlights_(mergedTombstones, stored.flights || []);
+          stored.inspections = filterTombstonedInspections_(mergedTombstones, stored.inspections || []);
+          restored[LS.MOCK] = JSON.stringify(stored);
+        }
+      } catch (err) {
+        // 壊れたバックアップはそのまま書き戻し、読み込み時の移行処理に任せる
+      }
+    }
+    if (mergedTombstones.items.length) {
+      restored[LS.TOMBSTONES] = JSON.stringify(mergedTombstones);
+    }
+    var restoredKeys = Object.keys(restored);
+
     try {
       var existing = [];
       for (var i = 0; i < window.localStorage.length; i++) {
@@ -7177,10 +7539,10 @@ function restoreBackupFromBff() {
         if (key && key.indexOf(DRONE_LOG_STORAGE_PREFIX) === 0) existing.push(key);
       }
       existing.forEach(function (key) {
-        if (entries.indexOf(key) === -1) window.localStorage.removeItem(key);
+        if (restoredKeys.indexOf(key) === -1) window.localStorage.removeItem(key);
       });
-      entries.forEach(function (key) {
-        window.localStorage.setItem(key, data[key]);
+      restoredKeys.forEach(function (key) {
+        window.localStorage.setItem(key, restored[key]);
       });
     } catch (err) {
       throw new Error('localStorageへ書き込めませんでした（容量不足などの可能性）。');
@@ -7193,6 +7555,259 @@ function restoreBackupFromBff() {
     var message = err && err.message ? err.message : '通信に失敗しました';
     setBackupStatus('復元できませんでした: ' + message, 'error');
     setBackupBusy(false);
+  });
+}
+
+/* =========================================================================
+ * ゴミデータ削除の画面制御（v1.10.0）
+ * ========================================================================= */
+
+/** BFF の飛行記録APIから1件削除する（ベストエフォート。404 は削除済みとして成功扱い） */
+function deleteFlightRecordOnBff_(flightId) {
+  var id = String(flightId || '').trim();
+  if (!id) return Promise.resolve({ ok: false, message: 'IDがありません。' });
+  return fetch(bffApiUrl('/api/flight-records/' + encodeURIComponent(id)), {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' }
+  }).then(function (response) {
+    if (response.ok || response.status === 404) return { ok: true, message: '' };
+    return response.json().catch(function () { return null; }).then(function (data) {
+      return { ok: false, message: extractBffErrorDetail(data) || ('HTTP ' + response.status) };
+    });
+  }).catch(function (err) {
+    return { ok: false, message: (err && err.message) || '通信に失敗しました' };
+  });
+}
+
+/** 再開中の記録が削除されたら、フォームの再開状態と下書きの紐づけを外す */
+function detachResumeIfDeleted_(flightId) {
+  if (!flightId || state.entry.resumeFlightId !== flightId) return false;
+  state.entry.resumeFlightId = '';
+  state.entry.preflightSavedAt = '';
+  try {
+    var draft = parseDraft(lsGet(LS.DRAFT));
+    if (draft && draft.resumeFlightId === flightId) {
+      draft.resumeFlightId = '';
+      lsSet(LS.DRAFT, serializeDraft(draft));
+    }
+  } catch (err) {
+    // 下書きが壊れていても再開状態の解除は成立させる
+  }
+  return true;
+}
+
+/**
+ * 1件のゴミデータを削除する（ローカル → BFFへベストエフォート）。
+ *
+ * @param {string} flightId
+ * @return {Promise<{ok: boolean, flightId: string, result: Object, bffOk: boolean, bffMessage: string}>}
+ */
+function deleteFlightRecord_(flightId) {
+  return callLocal('deleteFlightRecord', { flightId: flightId }).then(function (result) {
+    detachResumeIfDeleted_(flightId);
+    return deleteFlightRecordOnBff_(flightId).then(function (sync) {
+      return {
+        ok: true,
+        flightId: flightId,
+        result: result,
+        bffOk: !!(sync && sync.ok),
+        bffMessage: (sync && sync.message) || ''
+      };
+    });
+  });
+}
+
+/** 表示中の一覧から flightId の記録を探す */
+function findFlightForDelete_(flightId) {
+  var lists = [state.log.items || [], state.data.flights || [], state.data.pendingFlights || []];
+  for (var i = 0; i < lists.length; i++) {
+    for (var j = 0; j < lists[i].length; j++) {
+      if (lists[i][j] && lists[i][j].flightId === flightId) return lists[i][j];
+    }
+  }
+  return null;
+}
+
+/** ゴミデータ（下書き・飛行待機・中止）を全件取得する（一覧の上限より多く取る） */
+function loadJunkItems_() {
+  return callLocal('getFlights', { limit: 1000 }).then(function (res) {
+    return (res && res.items) || [];
+  }).catch(function () {
+    return state.data.flights || [];
+  });
+}
+
+function setJunkStatus_(message, type) {
+  var el = $('#junk-status');
+  if (!el) return;
+  if (!message) {
+    el.className = 'hidden';
+    el.textContent = '';
+    return;
+  }
+  el.className = 'rounded-xl p-3 text-sm font-semibold leading-relaxed ' + statusToneClass_(type);
+  el.textContent = message;
+}
+
+var JUNK_KIND_LABELS = { draft: '下書き', pre_flight_ready: '飛行待機', cancelled: '中止' };
+
+/** ゴミデータ整理モーダルの一覧を描画する */
+function renderJunkModal_(summary) {
+  var s = summary || summarizeJunkFlights_(state.junk.items || []);
+  var summaryEl = $('#junk-summary');
+  if (summaryEl) {
+    summaryEl.textContent = s.counts.total
+      ? ('削除できる記録: ' + s.counts.total + '件（下書き ' + s.counts.draft + '件 ・ 飛行待機 ' +
+          s.counts.pre_flight_ready + '件 ・ 中止 ' + s.counts.cancelled + '件）')
+      : '削除できる記録はありません。';
+  }
+  var emptyEl = $('#junk-empty');
+  if (emptyEl) emptyEl.classList.toggle('hidden', s.counts.total > 0);
+  var listEl = $('#junk-list');
+  if (listEl) {
+    listEl.innerHTML = s.items.map(function (it) {
+      return '<div class="flex items-start justify-between gap-2 border-t border-slate-100 px-3 py-2 first:border-t-0">' +
+        '<div class="min-w-0">' +
+        '<p class="text-sm font-semibold text-slate-800">' + esc(fmtDateJP(it.date)) +
+        ' <span class="ml-1 font-mono text-xs text-slate-400">' + esc(it.flightId) + '</span></p>' +
+        '<p class="truncate text-sm text-slate-500">' + esc(it.place || '（離陸場所の記録なし）') + '</p>' +
+        '</div>' +
+        '<span class="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-sm font-bold text-rose-700">' +
+        esc(JUNK_KIND_LABELS[it.kind] || '削除対象') + '</span>' +
+        '</div>';
+    }).join('');
+  }
+  var deleteBtn = $('#btn-junk-delete-all');
+  if (deleteBtn) deleteBtn.disabled = s.counts.total === 0;
+}
+
+/** ゴミデータ整理モーダルを開き、最新の記録を読み込んで表示する */
+function openJunkModal() {
+  openModal('modal-junk');
+  renderJunkModal_(summarizeJunkFlights_(state.junk.items || []));
+  setJunkStatus_('ゴミデータを確認しています…', 'info');
+  loadJunkItems_().then(function (items) {
+    state.junk.items = items;
+    var summary = summarizeJunkFlights_(items);
+    renderJunkModal_(summary);
+    setJunkStatus_(summary.counts.total
+      ? '削除する前に、日付・離陸場所を見て不要な記録か確認してください。'
+      : '', summary.counts.total ? 'info' : '');
+  });
+}
+
+/** ゴミデータをまとめて削除する（1件ずつローカル → BFFへ） */
+function handleJunkDeleteAll() {
+  var items = summarizeJunkFlights_(state.junk.items || []).items;
+  if (!items.length) {
+    setJunkStatus_('削除できる記録はありません。', 'warn');
+    return;
+  }
+  if (!window.confirm(items.length + '件のゴミデータ（下書き・飛行待機・中止）を削除します。\nこの操作は取り消せません。よろしいですか？')) {
+    return;
+  }
+
+  var btn = $('#btn-junk-delete-all');
+  if (btn) btn.disabled = true;
+  setJunkStatus_('削除しています…', 'info');
+
+  var deleted = 0;
+  var failed = 0;
+  var chain = Promise.resolve();
+  items.forEach(function (item) {
+    chain = chain.then(function () {
+      return deleteFlightRecord_(item.flightId).then(function (res) {
+        if (res && res.ok) deleted += 1;
+        else failed += 1;
+      }).catch(function () {
+        failed += 1;
+      });
+    });
+  });
+
+  chain.then(function () {
+    if (deleted) toast(deleted + '件のゴミデータを削除しました。', failed ? 'warn' : 'success');
+    return refreshAfterSave_().then(function () { return loadJunkItems_(); });
+  }).then(function (list) {
+    state.junk.items = list;
+    renderJunkModal_(summarizeJunkFlights_(list));
+    setJunkStatus_(
+      deleted + '件を削除しました' + (failed ? ('（' + failed + '件は削除できませんでした）') : '') +
+      '。BFF側の控えを揃えるには「BFFへバックアップを保存」を実行してください。',
+      failed ? 'warn' : 'success'
+    );
+  }).catch(function (err) {
+    setJunkStatus_('削除に失敗しました: ' + ((err && err.message) || '不明なエラー'), 'error');
+  }).then(function () {
+    // 空になったらボタンは無効のまま（renderJunkModal_ の状態を上書きしない）
+    if (btn) btn.disabled = summarizeJunkFlights_(state.junk.items || []).counts.total === 0;
+  });
+}
+
+/** ゴミデータ整理モーダルから BFF へバックアップを保存する */
+function handleJunkBackupSave() {
+  setJunkStatus_('BFFへバックアップを保存しています…', 'info');
+  saveBackupToBff().then(function (res) {
+    if (res && res.ok) {
+      setJunkStatus_('BFFへバックアップを保存しました。' + (res.message || ''), 'success');
+    } else {
+      setJunkStatus_('バックアップを保存できませんでした: ' + ((res && res.message) || '通信に失敗しました'), 'error');
+    }
+  });
+}
+
+/** 1件削除の確認モーダルを開く（完了した記録は開かない） */
+function openDeleteFlightModal(flightId) {
+  var f = findFlightForDelete_(flightId);
+  if (!f) {
+    toast('削除するログが見つかりませんでした。', 'warn');
+    return;
+  }
+  var kind = classifyJunkFlight_(f);
+  if (!kind) {
+    toast('完了した飛行記録は削除できません。', 'warn');
+    return;
+  }
+
+  var idEl = $('#delete-flight-id');
+  if (idEl) idEl.value = f.flightId;
+  var targetEl = $('#delete-target');
+  if (targetEl) targetEl.textContent = fmtDateJP(f.date) + ' ・ ' + (f.flightId || '');
+  var placeEl = $('#delete-target-place');
+  if (placeEl) placeEl.textContent = (f.takeoffPlace || '（離陸場所の記録なし）') + ' ・ ' + (JUNK_KIND_LABELS[kind] || '削除対象');
+  var statusEl = $('#delete-status');
+  if (statusEl) {
+    statusEl.className = 'hidden';
+    statusEl.textContent = '';
+  }
+  openModal('modal-delete-flight');
+}
+
+/** 1件削除の確認モーダルで「削除する」を押したとき */
+function handleDeleteConfirm() {
+  var input = $('#delete-flight-id');
+  var flightId = input ? input.value : '';
+  if (!flightId) return;
+  var btn = $('#btn-delete-confirm');
+  setSaveBusy(btn, true, '削除中…');
+
+  deleteFlightRecord_(flightId).then(function (result) {
+    closeModal('modal-delete-flight');
+    toast(result.bffOk
+      ? 'ゴミデータを削除しました（BFFの控えも削除）。'
+      : 'この端末から削除しました。BFFの控えは削除できませんでした（通信環境をご確認ください）。',
+      result.bffOk ? 'success' : 'warn');
+    return refreshAfterSave_();
+  }).catch(function (err) {
+    var statusEl = $('#delete-status');
+    var message = (err && err.message) || '削除に失敗しました。';
+    if (statusEl) {
+      statusEl.className = 'rounded-xl p-3 text-sm font-semibold leading-relaxed ' + statusToneClass_('error');
+      statusEl.textContent = message;
+    }
+    toast(message, 'error');
+  }).then(function () {
+    setSaveBusy(btn, false);
   });
 }
 
@@ -9088,6 +9703,13 @@ function flightCard(f) {
       '<i class="fas fa-clipboard-list" aria-hidden="true"></i>DIPS転記</button>' +
       '</div>';
   }
+  // v1.10.0: 下書き・飛行待機・中止（完了していない記録）だけ削除できる
+  if (classifyJunkFlight_(f)) {
+    actionButtons += '<div class="mt-2">' +
+      '<button type="button" data-delete-flight-id="' + esc(f.flightId) + '" class="w-full min-h-[44px] rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50">' +
+      '<i class="fas fa-trash-can mr-1" aria-hidden="true"></i>この記録を削除</button>' +
+      '</div>';
+  }
 
   var hasCoords = f.lat !== null && f.lat !== undefined && f.lng !== null && f.lng !== undefined;
   var mapLink = hasCoords
@@ -9991,7 +10613,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-dips'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-delete-flight', 'modal-junk', 'modal-dips'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -13865,6 +14487,14 @@ function handleDelegatedClick(ev) {
     return;
   }
 
+  // v1.10.0: ゴミデータ（下書き・飛行待機・中止）の削除確認
+  var deleteFlightBtn = target.closest('[data-delete-flight-id]');
+  if (deleteFlightBtn) {
+    var deleteFlightId = deleteFlightBtn.getAttribute('data-delete-flight-id');
+    if (deleteFlightId) openDeleteFlightModal(deleteFlightId);
+    return;
+  }
+
   var dipsViewBtn = target.closest('[data-dips-view]');
   if (dipsViewBtn) {
     state.dips.view = dipsViewBtn.getAttribute('data-dips-view') === 'notification'
@@ -14392,6 +15022,16 @@ function bindEvents() {
   if (backupSaveBtn) backupSaveBtn.addEventListener('click', saveBackupToBff);
   var backupRestoreBtn = $('#btn-backup-restore');
   if (backupRestoreBtn) backupRestoreBtn.addEventListener('click', restoreBackupFromBff);
+
+  // v1.10.0: ゴミデータ削除（1件・まとめて・BFFバックアップ保存）
+  var deleteConfirmBtn = $('#btn-delete-confirm');
+  if (deleteConfirmBtn) deleteConfirmBtn.addEventListener('click', handleDeleteConfirm);
+  var junkOpenBtn = $('#btn-junk-open');
+  if (junkOpenBtn) junkOpenBtn.addEventListener('click', openJunkModal);
+  var junkDeleteAllBtn = $('#btn-junk-delete-all');
+  if (junkDeleteAllBtn) junkDeleteAllBtn.addEventListener('click', handleJunkDeleteAll);
+  var junkBackupBtn = $('#btn-junk-backup-save');
+  if (junkBackupBtn) junkBackupBtn.addEventListener('click', handleJunkBackupSave);
 
   var helpOpenBtn = $('#btn-open-help');
   if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { openHelp(''); });
