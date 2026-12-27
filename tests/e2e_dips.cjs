@@ -34,21 +34,31 @@ function launchOptions() {
   return options;
 }
 
+/**
+ * JST の今日から days 日ずらした YYYY-MM-DD。
+ * 日付を固定値にすると実行日が進むほど「飛行日が過去」になり警告件数が変わるため、
+ * フィクスチャは実行日からの相対日付で作る。
+ */
+function isoOffset(days) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' });
+  return fmt.format(new Date(Date.now() + days * 86400000));
+}
+
 /** 段階B の検証に必要な最小データ（承認・保険・計画情報つき） */
 function buildDipsStore() {
   const base = buildStore();
   base.schemaVersion = 2;
   base.next = { drone: 2, pilot: 2, flight: 3, inspection: 1, approval: 2, insurance: 2 };
   base.drones[0].remoteIdConfigured = true;
-  base.drones[0].registrationExpiry = '2027-03-31';
+  base.drones[0].registrationExpiry = isoOffset(120);
   base.drones[0].maxFlightMinutes = 46;
   base.pilots[0].contact = '090-0000-0000';
   base.insurances = [{
     insuranceId: 'INSR-0001',
     company: 'テスト保険',
     policyNo: 'POL-0001',
-    validFrom: '2026-04-01',
-    validTo: '2027-03-31'
+    validFrom: isoOffset(-100),
+    validTo: isoOffset(100)
   }];
   base.approvals = [{
     approvalId: 'APR-0001',
@@ -56,8 +66,8 @@ function buildDipsStore() {
     manualType: '01',
     reviewStatus: '承認済み',
     approvalNumber: 'APR-TEST-1',
-    validFrom: '2026-12-01',
-    validTo: '2026-12-31',
+    validFrom: isoOffset(-10),
+    validTo: isoOffset(60),
     purpose: '空撮',
     airspace: 'DID',
     flightMethod: '夜間',
@@ -73,7 +83,7 @@ function buildDipsStore() {
   }];
   base.flights = [{
     flightId: 'FLT-0001',
-    date: '2026-12-20',
+    date: isoOffset(3),
     pilotId: 'PLT-0001',
     droneId: 'DRN-0001',
     takeoffPlace: '千葉県香取市小見川',
@@ -108,7 +118,7 @@ function buildDipsStore() {
     updatedAt: '2026-12-12 10:00:00'
   }, {
     flightId: 'FLT-0002',
-    date: '2026-12-21',
+    date: isoOffset(-1),
     pilotId: 'PLT-0001',
     droneId: 'DRN-0001',
     takeoffPlace: '中止テスト場所',
@@ -135,7 +145,7 @@ function buildDipsStore() {
     updatedAt: '2026-12-12 09:10:00'
   }, {
     flightId: 'FLT-0003',
-    date: '2026-12-22',
+    date: isoOffset(2),
     pilotId: 'PLT-0001',
     droneId: 'DRN-0001',
     takeoffPlace: '訓練場所',
@@ -188,7 +198,9 @@ async function main() {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    await page.evaluateOnNewDocument(pageStubs, buildDipsStore());
+    const dipsStore = buildDipsStore();
+    const flight1DateText = dipsStore.flights[0].date.replace(/-/g, '/');
+    await page.evaluateOnNewDocument(pageStubs, dipsStore);
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.state && window.state.ready === true);
 
@@ -320,7 +332,8 @@ async function main() {
     });
     assert(notif.text.indexOf('計画名称') !== -1, '通報用に計画名称がありません');
     assert(notif.text.indexOf('10/30文字') !== -1, '計画名称の文字数カウントがありません');
-    assert(notif.text.indexOf('2026/12/20 09:00') !== -1, '日時が YYYY/MM/DD HH:MM ではありません');
+    assert(notif.text.indexOf(flight1DateText + ' 09:00') !== -1,
+      '日時が YYYY/MM/DD HH:MM ではありません: ' + flight1DateText + ' 09:00');
     assert(notif.text.indexOf('半径: 100 m') !== -1, '形状の等幅テキストがありません');
     assert(notif.text.indexOf('POL-0001') !== -1, '保険証券番号がローカル表示されていません');
     assert(notif.text.indexOf('090-1111-2222') !== -1, '緊急連絡先がローカル表示されていません');
@@ -415,30 +428,30 @@ async function main() {
     console.log('6-2) 訓練・練習は要確認 / 公式表記の整合 OK');
 
     // 7) 設定タブの承認・保険マスタ（追加 → bootstrap 反映）
-    await page.evaluate(() => {
+    await page.evaluate((approvalFrom, approvalTo) => {
       window.switchTab('settings');
       document.querySelector('#approval-application-type').value = 'individual';
       document.querySelector('#approval-number').value = 'APR-ADD-2';
-      document.querySelector('#approval-valid-from').value = '2026-12-01';
-      document.querySelector('#approval-valid-to').value = '2026-12-31';
+      document.querySelector('#approval-valid-from').value = approvalFrom;
+      document.querySelector('#approval-valid-to').value = approvalTo;
       const drone = document.querySelector('input[name="approval-drone"][value="DRN-0001"]');
       if (drone) drone.checked = true;
       document.querySelector('#approval-form').dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true })
       );
-    });
+    }, isoOffset(-10), isoOffset(60));
     await waitFor(() => page.evaluate(() => {
       return (window.state.data.approvals || []).some((a) => a.approvalNumber === 'APR-ADD-2');
     }), { message: '承認マスタが追加されません', timeout: 15000 });
 
-    await page.evaluate(() => {
+    await page.evaluate((insuranceValidTo) => {
       document.querySelector('#insurance-company').value = '追加保険';
       document.querySelector('#insurance-policy-no').value = 'POL-ADD-2';
-      document.querySelector('#insurance-valid-to').value = '2027-06-30';
+      document.querySelector('#insurance-valid-to').value = insuranceValidTo;
       document.querySelector('#insurance-form').dispatchEvent(
         new Event('submit', { bubbles: true, cancelable: true })
       );
-    });
+    }, isoOffset(180));
     await waitFor(() => page.evaluate(() => {
       return (window.state.data.insurances || []).some((ins) => ins.policyNo === 'POL-ADD-2');
     }), { message: '保険マスタが追加されません', timeout: 15000 });
