@@ -68,7 +68,7 @@
       padding: 0.6rem 0.9rem !important;
     }
     /* 小型コントロール（ヘルプ・チップ・固定ドックのCTA・地図ズーム）は 3rem 強制の対象外。 */
-    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.verdict-chip):not(.dock-cta):not(.map-zoom):not(#summary-ai) {
+    button:not(.tab-btn):not([data-close]):not(#btn-log-reset):not(.phase-step):not(.help-btn):not(.chip-btn):not(.verdict-chip):not(.dock-cta):not(.map-zoom):not(.shape-overlay-btn):not(#summary-ai) {
       height: auto !important;
       min-height: 2.5rem !important;
       padding: 0.6rem 0.9rem !important;
@@ -346,6 +346,19 @@
     .help-sheet-body details { border-radius: .85rem; background: #f8fafc; box-shadow: inset 0 0 0 1px #e2e8f0; }
     .help-sheet-body details > summary { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; font-weight: 800; }
     .help-sheet-body details > div { padding: 0 .8rem .7rem; font-size: .8125rem; line-height: 1.6; color: #334155; }
+    /* v1.13.0: 全画面の作図エディタ。地図に重ねる操作は地図を隠さない大きさに抑える
+       （入力欄・本文のボタンは屋外視認性のため 2.5rem を維持）。押した状態は濃色で示す。 */
+    .shape-overlay-btn { min-height: 2.75rem !important; padding: 0.3rem 0.55rem !important; font-size: .8125rem !important; line-height: 1.2 !important; white-space: nowrap; }
+    .shape-overlay-btn[aria-pressed="true"] { background: #0f172a !important; color: #fff !important; border-color: #0f172a !important; }
+    #dips-shape-radius-slider { padding: 0 !important; min-height: 2.5rem !important; accent-color: #1d4ed8; }
+    /* タイルを取得できない間は薄い方眼を敷き、地図が無いことと作図は続けられることを示す */
+    .shape-map-fallback {
+      background-color: #f1f5f9;
+      background-image:
+        linear-gradient(to right, rgba(100, 116, 139, .18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(100, 116, 139, .18) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
     @media print { .no-print { display: none !important; } }
   </style>
 </head>
@@ -1960,7 +1973,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.12.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.13.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2447,61 +2460,12 @@
               <input id="dips-notified-at" type="text" placeholder="YYYY-MM-DD HH:MM:SS" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
             </div>
           </div>
-          <fieldset class="rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
-            <legend class="px-1 text-xs font-bold text-slate-600">形状・飛行範囲（地図で作図）</legend>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div class="field">
-                <label for="dips-shape-type" class="block text-xs font-semibold text-slate-600">形状</label>
-                <select id="dips-shape-type" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
-                  <option value="">未設定</option>
-                  <option value="circle">円</option>
-                  <option value="polygon">多角形</option>
-                  <option value="route">経路（線）</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="dips-shape-radius" class="block text-xs font-semibold text-slate-600">半径(m)</label>
-                <input id="dips-shape-radius" type="number" min="1" max="5000" step="1" inputmode="numeric" class="num w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
-              </div>
-              <div class="field">
-                <label for="dips-shape-name" class="block text-xs font-semibold text-slate-600">保存名称</label>
-                <input id="dips-shape-name" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
-              </div>
-            </div>
-            <p id="dips-shape-map-empty" class="mt-2 hidden rounded-lg bg-slate-50 p-2 text-xs leading-relaxed text-slate-500"></p>
-            <div id="dips-shape-map" class="relative mt-2 hidden h-[220px] w-full touch-none select-none overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200" role="application" aria-label="飛行範囲を描く地図">
-              <div id="dips-shape-map-tiles" class="absolute inset-0"></div>
-              <svg id="dips-shape-overlay" class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></svg>
-              <span class="pointer-events-none absolute bottom-1 right-1 rounded bg-white/80 px-1 text-[10px] leading-tight text-slate-600">国土地理院</span>
-            </div>
-            <div class="mt-1 flex flex-wrap items-center gap-1">
-              <button type="button" id="dips-shape-zoom-out" class="min-h-[40px] rounded-lg border border-slate-300 px-2 text-sm font-bold text-slate-700" aria-label="縮小">−</button>
-              <span id="dips-shape-zoom-level" class="min-w-[32px] text-center text-xs font-bold text-slate-600">z16</span>
-              <button type="button" id="dips-shape-zoom-in" class="min-h-[40px] rounded-lg border border-slate-300 px-2 text-sm font-bold text-slate-700" aria-label="拡大">＋</button>
-              <button type="button" id="dips-shape-recenter" class="min-h-[40px] rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-700">離陸地点</button>
-              <button type="button" id="dips-shape-gps" class="min-h-[40px] rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-700">現在地</button>
-              <button type="button" id="dips-shape-undo" class="min-h-[40px] rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-700">取り消し</button>
-            </div>
-            <p id="dips-shape-map-note" class="mt-1 hidden text-xs leading-relaxed text-slate-500"></p>
-            <div class="field mt-2 hidden" id="dips-shape-center-field">
-              <label for="dips-shape-center" class="block text-xs font-semibold text-slate-600">円の中心（緯度, 経度）</label>
-              <input id="dips-shape-center" type="text" inputmode="decimal" placeholder="35.681236, 139.767125" class="w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-sm">
-            </div>
-            <div class="mt-2">
-              <p class="text-xs font-semibold text-slate-600">頂点 <span id="dips-shape-vertex-count" class="font-normal text-slate-500">0/40</span></p>
-              <ol id="dips-shape-vertex-list" class="mt-1 space-y-1"></ol>
-            </div>
-            <div class="field mt-2">
-              <label for="dips-shape-vertices" class="block text-xs font-semibold text-slate-600">頂点（1行1点: 緯度, 経度）</label>
-              <textarea id="dips-shape-vertices" rows="2" placeholder="35.681236, 139.767125" class="w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-sm"></textarea>
-            </div>
-            <div class="field mt-2">
-              <label for="dips-route-text" class="block text-xs font-semibold text-slate-600">経路メモ</label>
-              <input id="dips-route-text" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
-            </div>
-            <p id="dips-shape-hint" class="mt-1 text-xs leading-relaxed text-slate-500"></p>
-            <button type="button" id="dips-shape-to-approval" class="mt-2 min-h-[40px] w-full rounded-lg border border-slate-300 px-2 text-xs font-bold text-slate-700 hover:bg-slate-50">作図結果を承認の「面積・範囲」へ転記</button>
-          </fieldset>
+          <div class="rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
+            <p class="text-xs font-bold text-slate-600">形状・飛行範囲（地図で作図）</p>
+            <p id="dips-shape-summary" class="mt-1 break-words rounded-lg bg-slate-50 px-2 py-1.5 text-xs leading-relaxed text-slate-700">未設定（地図で作図できます）</p>
+            <button type="button" id="dips-shape-open" class="mt-2 min-h-[48px] w-full rounded-xl bg-slate-900 px-3 text-sm font-bold text-white">地図で作図</button>
+            <p class="mt-1 text-[11px] leading-snug text-slate-500">全画面の地図で円・多角形・経路を作図します。保存は下の「計画情報を保存」です。</p>
+          </div>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div class="field">
               <label for="dips-plan-form-text" class="block text-sm font-semibold text-slate-600">飛行形態</label>
@@ -2537,6 +2501,99 @@
     <div class="border-t border-slate-200 px-3 py-2">
       <button type="button" id="dips-copy-all" class="action-btn action-btn--save min-h-[48px] w-full">全体コピー（控・確認用）</button>
       <p class="mt-1 text-center text-xs leading-relaxed text-slate-500">項目コピーは「値のみ」、ブロック／全体コピーは「項目名: 値」です。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 形状・飛行範囲の全画面エディタ（v1.13.0） ===================== -->
+<!-- 地図を作図の土台にする。地図の種類（地図／写真）・中心の十字・離陸地点・現在地を重ねる。 -->
+<div id="modal-shape-editor" class="fixed inset-0 z-[70] hidden bg-white" role="dialog" aria-modal="true" aria-labelledby="shape-editor-title">
+  <div class="flex h-[100dvh] w-full flex-col overflow-hidden bg-white">
+    <header class="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5">
+      <button type="button" data-close="modal-shape-editor" class="shape-overlay-btn rounded-lg border border-slate-300 bg-white font-bold text-slate-700">← 戻る</button>
+      <h2 id="shape-editor-title" class="min-w-0 flex-1 truncate text-center text-sm font-black text-slate-900">飛行範囲を作図</h2>
+      <button type="button" id="dips-shape-save" class="shape-overlay-btn rounded-lg bg-brand-600 font-bold text-white">保存</button>
+    </header>
+    <main class="relative min-h-0 flex-1 overflow-hidden bg-slate-100">
+      <p id="dips-shape-map-empty" class="absolute inset-x-3 top-3 z-20 hidden rounded-xl bg-white/95 p-2.5 text-xs leading-relaxed text-slate-600 ring-1 ring-slate-200"></p>
+      <div id="dips-shape-map" class="absolute inset-0 touch-none select-none overflow-hidden bg-slate-100" role="application" aria-label="飛行範囲を描く地図">
+        <div id="dips-shape-map-tiles" class="absolute inset-0"></div>
+        <svg id="dips-shape-overlay" class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></svg>
+        <div class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="7" fill="none" stroke="#0f172a" stroke-opacity="0.5" stroke-width="1.5"></circle><path d="M15 0v8M15 22v8M0 15h8M22 15h8" stroke="#0f172a" stroke-opacity="0.6" stroke-width="2"></path></svg>
+        </div>
+        <div id="dips-shape-takeoff-pin" class="pointer-events-none absolute left-0 top-0 hidden -translate-x-1/2 -translate-y-full" aria-hidden="true">
+          <svg width="24" height="32" viewBox="0 0 24 32"><path d="M12 1C6.5 1 2 5.5 2 11c0 7.5 10 20 10 20s10-12.5 10-20c0-5.5-4.5-10-10-10z" fill="#ea580c" stroke="#ffffff" stroke-width="2"></path><circle cx="12" cy="11" r="3.5" fill="#ffffff"></circle></svg>
+        </div>
+        <div id="dips-shape-gps-dot" class="pointer-events-none absolute left-0 top-0 hidden -translate-x-1/2 -translate-y-1/2" aria-hidden="true">
+          <span class="block h-4 w-4 rounded-full border-2 border-white bg-sky-500 shadow"></span>
+        </div>
+        <div id="dips-shape-layer-seg" class="absolute left-2 top-2 z-10 flex overflow-hidden rounded-lg bg-white/95 shadow ring-1 ring-slate-300" role="group" aria-label="地図の種類">
+          <button type="button" data-dips-shape-layer="std" class="shape-overlay-btn border-0 bg-white font-bold text-slate-700" aria-pressed="true">地図</button>
+          <button type="button" data-dips-shape-layer="photo" class="shape-overlay-btn border-0 border-l border-slate-200 bg-white font-bold text-slate-700" aria-pressed="false">写真</button>
+        </div>
+        <p id="dips-shape-origin-note" class="pointer-events-none absolute left-2 top-16 z-10 hidden max-w-[70%] rounded-md bg-slate-900/70 px-2 py-0.5 text-[11px] font-semibold leading-tight text-white"></p>
+        <p id="dips-shape-map-note" class="pointer-events-none absolute inset-x-2 bottom-7 z-10 hidden rounded-lg bg-amber-50/95 px-2 py-1 text-[11px] font-semibold leading-snug text-amber-900 ring-1 ring-amber-200"></p>
+        <div id="dips-shape-zoom" class="absolute bottom-8 right-2 z-10 flex flex-col items-center gap-1 rounded-xl bg-white/95 p-1 shadow ring-1 ring-slate-300" role="group" aria-label="地図の拡大縮小">
+          <button type="button" id="dips-shape-zoom-in" class="shape-overlay-btn w-full rounded-lg bg-white font-bold text-slate-700 disabled:opacity-40" aria-label="拡大">＋</button>
+          <span id="dips-shape-zoom-level" class="num text-xs font-bold text-slate-600">z16</span>
+          <button type="button" id="dips-shape-zoom-out" class="shape-overlay-btn w-full rounded-lg bg-white font-bold text-slate-700 disabled:opacity-40" aria-label="縮小">−</button>
+        </div>
+        <span class="pointer-events-none absolute bottom-1 right-1 rounded bg-white/85 px-1 text-[10px] leading-tight text-slate-600">国土地理院</span>
+      </div>
+    </main>
+    <div id="dips-shape-actions" class="flex shrink-0 items-center gap-1.5 border-t border-slate-200 bg-white px-2 py-1.5">
+      <button type="button" id="dips-shape-recenter" class="shape-overlay-btn min-w-0 flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700">離陸地点</button>
+      <button type="button" id="dips-shape-gps" class="shape-overlay-btn min-w-0 flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700">現在地</button>
+      <button type="button" id="dips-shape-undo" class="shape-overlay-btn min-w-0 flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 disabled:opacity-40">取り消し</button>
+    </div>
+    <div id="shape-editor-sheet" class="max-h-[50dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-slate-200 bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+      <fieldset class="min-w-0 rounded-xl bg-white">
+        <legend class="px-1 text-xs font-bold text-slate-600">形状・飛行範囲（地図で作図）</legend>
+        <div class="field mt-1">
+          <span class="block text-xs font-semibold text-slate-600">形状</span>
+          <select id="dips-shape-type" class="sr-only" tabindex="-1" aria-hidden="true">
+            <option value="">未設定</option>
+            <option value="circle">円</option>
+            <option value="polygon">多角形</option>
+            <option value="route">経路（線）</option>
+          </select>
+          <div id="dips-shape-type-seg" class="mt-1 grid grid-cols-3 gap-1" role="group" aria-label="形状の種類">
+            <button type="button" data-dips-shape-seg="circle" class="shape-overlay-btn rounded-xl border border-slate-300 bg-white font-bold text-slate-700" aria-pressed="false">円</button>
+            <button type="button" data-dips-shape-seg="polygon" class="shape-overlay-btn rounded-xl border border-slate-300 bg-white font-bold text-slate-700" aria-pressed="false">多角形</button>
+            <button type="button" data-dips-shape-seg="route" class="shape-overlay-btn rounded-xl border border-slate-300 bg-white font-bold text-slate-700" aria-pressed="false">経路（線）</button>
+          </div>
+        </div>
+        <div class="field mt-2">
+          <label for="dips-shape-radius" class="block text-xs font-semibold text-slate-600">半径(m)</label>
+          <div class="mt-1 flex items-center gap-2">
+            <input id="dips-shape-radius-slider" type="range" min="0" max="1000" step="1" value="0" class="min-w-0 flex-1" aria-label="半径のスライダー">
+            <input id="dips-shape-radius" type="number" min="1" max="5000" step="1" inputmode="numeric" class="num w-[6.5rem] shrink-0 rounded-lg border border-slate-300 px-2 py-2 text-base">
+          </div>
+        </div>
+        <div class="field mt-2">
+          <label for="dips-shape-name" class="block text-xs font-semibold text-slate-600">保存名称</label>
+          <input id="dips-shape-name" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-base">
+        </div>
+        <p id="dips-shape-hint" class="mt-2 text-xs leading-relaxed text-slate-500"></p>
+        <div class="field mt-2 hidden" id="dips-shape-center-field">
+          <label for="dips-shape-center" class="block text-xs font-semibold text-slate-600">円の中心（緯度, 経度）</label>
+          <input id="dips-shape-center" type="text" inputmode="decimal" placeholder="35.681236, 139.767125" class="w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-base">
+        </div>
+        <details id="dips-shape-vertices-details" class="mt-2 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
+          <summary class="text-xs font-semibold text-slate-600">頂点 <span id="dips-shape-vertex-count" class="font-normal text-slate-500">0/40</span></summary>
+          <ol id="dips-shape-vertex-list" class="mt-1 space-y-1"></ol>
+          <div class="field mt-2">
+            <label for="dips-shape-vertices" class="block text-xs font-semibold text-slate-600">頂点（1行1点: 緯度, 経度）</label>
+            <textarea id="dips-shape-vertices" rows="2" placeholder="35.681236, 139.767125" class="w-full rounded-lg border border-slate-300 px-2 py-2 font-mono text-base"></textarea>
+          </div>
+        </details>
+        <div class="field mt-2">
+          <label for="dips-route-text" class="block text-xs font-semibold text-slate-600">経路メモ</label>
+          <input id="dips-route-text" type="text" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-base">
+        </div>
+        <button type="button" id="dips-shape-to-approval" class="mt-2 min-h-[44px] w-full rounded-xl border border-slate-300 px-2 text-xs font-bold text-slate-700 hover:bg-slate-50">作図結果を承認の「面積・範囲」へ転記</button>
+      </fieldset>
     </div>
   </div>
 </div>
@@ -2628,7 +2685,7 @@
 </div>
 
 <!-- トースト -->
-<div id="toast" class="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4"></div>
+<div id="toast" class="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex flex-col items-center gap-2 px-4"></div>
 
 <script>
 'use strict';
@@ -4305,6 +4362,28 @@ function dipsShapeRadiusPx(radiusM, lat, zoom) {
   return Math.max(0, Number(radiusM) || 0) / mpp;
 }
 
+/**
+ * v1.13.0: 半径スライダー（0〜1000）→ 半径(m)。
+ * 1〜5000m を対数で割り当て、小さい半径（数十m）を細かく動かせるようにする。
+ */
+var DIPS_SHAPE_RADIUS_SLIDER_MAX = 1000;
+
+function dipsShapeSliderToRadius_(sliderValue) {
+  var t = Number(sliderValue);
+  if (!isFinite(t)) t = 0;
+  t = Math.max(0, Math.min(DIPS_SHAPE_RADIUS_SLIDER_MAX, t)) / DIPS_SHAPE_RADIUS_SLIDER_MAX;
+  var radius = Math.round(Math.pow(DIPS_SHAPE_MAX_RADIUS_M, t));
+  return Math.max(1, Math.min(DIPS_SHAPE_MAX_RADIUS_M, radius));
+}
+
+/** 半径(m) → 半径スライダー（0〜1000）。半径が未設定（0以下）なら 0 */
+function dipsShapeRadiusToSlider_(radiusM) {
+  var r = Number(radiusM);
+  if (!isFinite(r) || r <= 1) return 0;
+  r = Math.min(DIPS_SHAPE_MAX_RADIUS_M, r);
+  return Math.round(Math.log(r) / Math.log(DIPS_SHAPE_MAX_RADIUS_M) * DIPS_SHAPE_RADIUS_SLIDER_MAX);
+}
+
 /** 地図内の画素座標（左上基準）→ 緯度経度。lat/lng は地図の中心 */
 function dipsShapePixelToLngLat(lat, lng, zoom, width, height, px, py) {
   var center = dipsShapeLngLatToPoint(lat, lng, zoom);
@@ -5726,7 +5805,8 @@ var state = {
   dips: {
     flightId: '', view: 'approval',
     shapeFlightId: '', shapeDraft: null, shapeHistory: [], shapeSelected: -1, shapeDrag: null,
-    shapeMap: { lat: 0, lng: 0, zoom: 16, key: '', ready: false, width: 0, height: 0 }
+    // v1.13.0: layer は作図地図の種類（'std'=標準地図 / 'photo'=空中写真）、gps は「現在地」で取れた座標
+    shapeMap: { lat: 0, lng: 0, zoom: 16, key: '', ready: false, width: 0, height: 0, layer: 'std', gps: null }
   },
   // v1.11.0: 現場携行ビューで選択中の飛行記録
   field: { flightId: '' },
@@ -5852,7 +5932,9 @@ function toast(message, type) {
     error: 'bg-rose-600'
   };
   var el = document.createElement('div');
-  el.className = 'pointer-events-auto w-full max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg transition ' +
+  // v1.13.0: トーストはモーダル（z-[65]〜[70]）より前面（z-[90]）に出すため、
+  // クリックを下のモーダルへ通す（pointer-events-none）。トースト自体は操作対象にしない。
+  el.className = 'pointer-events-none w-full max-w-md rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg transition ' +
     (colors[type] || colors.info);
   el.setAttribute('role', 'status');
   el.textContent = message;
@@ -6374,7 +6456,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.12.0-local',
+    version: '1.13.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -10660,6 +10742,8 @@ function renderDipsModal_() {
   if (!state.dips.shapeDraft || state.dips.shapeFlightId !== flight.flightId) {
     initDipsShapeUi_(flight);
   }
+  // v1.13.0: 形状カードの要約（保存済みの形状）と「地図で作図」ボタンの文言
+  renderDipsShapeSummary_();
   $('#dips-plan-form-text').value = flight.planForm || '';
   $('#dips-altitude').value = flight.altitudeText || '';
   $('#dips-speed').value = flight.speedText || '';
@@ -10698,7 +10782,14 @@ function openDipsModal(flightId) {
  * 承認マスタへ書くのは「面積・範囲へ転記」ボタンを押したときだけ。
  * ========================================================================= */
 
-var DIPS_SHAPE_MAP_LAYER = 'pale';
+/* v1.13.0: 作図地図の種類。既定は標準地図（'std'）、切り替えで空中写真（'photo'）。 */
+var DIPS_SHAPE_MAP_LAYER_DEFAULT = 'std';
+var DIPS_SHAPE_MAP_LAYER_ORDER = ['std', 'photo'];
+
+/** 作図地図のレイヤーキー（'std' / 'photo' 以外は既定へ寄せる） */
+function dipsShapeMapLayerKey_(key) {
+  return DIPS_SHAPE_MAP_LAYER_ORDER.indexOf(key) === -1 ? DIPS_SHAPE_MAP_LAYER_DEFAULT : key;
+}
 
 /** 保存済みの形状から作図UI（下書き・地図・一覧）を作り直す */
 function initDipsShapeUi_(flight) {
@@ -10792,8 +10883,10 @@ function drawDipsShapeTiles_() {
   map.height = height;
   var zoom = Math.max(DIPS_SHAPE_ZOOM_MIN, Math.min(DIPS_SHAPE_ZOOM_MAX, Math.round(Number(map.zoom) || 0)));
   map.zoom = zoom;
-  var layer = ENV_MAP_LAYERS[DIPS_SHAPE_MAP_LAYER] || ENV_MAP_LAYERS.pale;
-  var key = [Number(map.lat).toFixed(6), Number(map.lng).toFixed(6), zoom].join('|');
+  var layerKey = dipsShapeMapLayerKey_(map.layer);
+  map.layer = layerKey;
+  var layer = ENV_MAP_LAYERS[layerKey];
+  var key = [Number(map.lat).toFixed(6), Number(map.lng).toFixed(6), zoom, layerKey].join('|');
   map.key = key;
   map.ready = false;
 
@@ -10826,6 +10919,7 @@ function drawDipsShapeTiles_() {
         return;
       }
       map.ready = loaded > 0;
+      if (wrap) wrap.classList.toggle('shape-map-fallback', !map.ready);
       if (!map.ready) {
         setDipsShapeMapNote_('地図タイルを取得できませんでした。通信状況を確認してください（座標の入力・作図はできます）。');
       } else if (loaded < total) {
@@ -10958,10 +11052,10 @@ function renderDipsShapeOverlay_() {
     var r = dipsShapeRadiusPx(d.radiusM, d.center.lat, zoom);
     if (r > 0) {
       parts.push('<circle cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) + '" r="' + r.toFixed(1) +
-        '" fill="rgba(220,38,38,0.12)" stroke="#dc2626" stroke-width="2"></circle>');
+        '" fill="rgba(29,78,216,0.16)" stroke="#1d4ed8" stroke-width="2"></circle>');
     }
     parts.push('<circle cx="' + cp.x.toFixed(1) + '" cy="' + cp.y.toFixed(1) +
-      '" r="4" fill="#dc2626"></circle>');
+      '" r="4.5" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.5"></circle>');
   }
   // 円のときは頂点を使わない（中心と半径で表す）。多角形・経路・未選択では描く。
   var showVertices = d.type !== DIPS_SHAPE_TYPES.CIRCLE;
@@ -10971,15 +11065,15 @@ function renderDipsShapeOverlay_() {
       return q.x.toFixed(1) + ',' + q.y.toFixed(1);
     }).join(' ');
     if (d.type === DIPS_SHAPE_TYPES.POLYGON && d.vertices.length >= 3) {
-      parts.push('<polygon points="' + points + '" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="2"></polygon>');
+      parts.push('<polygon points="' + points + '" fill="rgba(29,78,216,0.16)" stroke="#1d4ed8" stroke-width="2"></polygon>');
     } else if (d.vertices.length >= 2) {
-      parts.push('<polyline points="' + points + '" fill="none" stroke="#2563eb" stroke-width="2"></polyline>');
+      parts.push('<polyline points="' + points + '" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"></polyline>');
     }
     d.vertices.forEach(function (p, i) {
       var q = pixel(p);
       var selected = state.dips.shapeSelected === i;
       parts.push('<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="' + (selected ? 7 : 5) +
-        '" fill="' + (selected ? '#f59e0b' : '#2563eb') + '" stroke="#ffffff" stroke-width="1.5"></circle>');
+        '" fill="' + (selected ? '#f59e0b' : '#1d4ed8') + '" stroke="#ffffff" stroke-width="1.5"></circle>');
     });
   }
   svg.innerHTML = parts.join('');
@@ -10997,12 +11091,16 @@ function renderDipsShapeControls_() {
   if (zin) zin.disabled = map.zoom >= DIPS_SHAPE_ZOOM_MAX;
   var undo = $('#dips-shape-undo');
   if (undo) undo.disabled = !state.dips.shapeHistory.length;
+  renderDipsShapeSegments_(d);
+  syncDipsShapeRadiusSlider_(d);
+  renderDipsShapeLayerButtons_(map);
+  renderDipsShapeMarkers_(map);
   var hint = $('#dips-shape-hint');
   if (!hint) return;
   if (state.dips.shapeSelected >= 0) {
     hint.textContent = '移動する位置を地図でタップしてください（同じ点のボタンをもう一度押すと解除）。';
   } else if (d.type === DIPS_SHAPE_TYPES.CIRCLE) {
-    hint.textContent = '地図をタップして円の中心を決めます。半径は上の「半径(m)」へ入力します（1〜' +
+    hint.textContent = '地図をタップして円の中心を決めます。半径は下の「半径(m)」のスライダーか数値で決めます（1〜' +
       DIPS_SHAPE_MAX_RADIUS_M + ' m）。';
   } else if (d.type === DIPS_SHAPE_TYPES.POLYGON) {
     hint.textContent = '地図をタップして頂点を追加します（3点以上で多角形）。ドラッグで地図を移動、＋／−で拡大縮小。';
@@ -11011,6 +11109,93 @@ function renderDipsShapeControls_() {
   } else {
     hint.textContent = '先に「形状」を選んでください（円・多角形・経路）。';
   }
+}
+
+/**
+ * v1.13.0: DIPS 転記モーダルの「形状・飛行範囲」カード。
+ * 保存済みの形状を1行で要約し、全画面エディタを開くボタンの文言を合わせる。
+ */
+function renderDipsShapeSummary_() {
+  var out = $('#dips-shape-summary');
+  if (!out) return;
+  var flight = findFlightAnywhere_(state.dips.flightId);
+  var line = buildDipsShapeLine(flight && flight.shape);
+  out.textContent = line || DIPS_SHAPE_UNSET_TEXT;
+  var btn = $('#dips-shape-open');
+  if (btn) btn.textContent = line ? '地図で作図（変更）' : '地図で作図';
+}
+
+/** 形状の切替（円／多角形／経路）の見た目を下書きに合わせる */
+function renderDipsShapeSegments_(d) {
+  $$('[data-dips-shape-seg]').forEach(function (btn) {
+    var active = d.type === btn.getAttribute('data-dips-shape-seg');
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+/** 半径スライダーのつまみを下書きの半径へ合わせる（つまみ操作中は触らない） */
+function syncDipsShapeRadiusSlider_(d) {
+  var slider = $('#dips-shape-radius-slider');
+  if (!slider) return;
+  if (document.activeElement === slider) return;
+  slider.value = String(dipsShapeRadiusToSlider_(d.radiusM));
+}
+
+/** 地図の種類（地図／写真）の見た目を合わせる */
+function renderDipsShapeLayerButtons_(map) {
+  var current = dipsShapeMapLayerKey_(map && map.layer);
+  $$('[data-dips-shape-layer]').forEach(function (btn) {
+    var active = btn.getAttribute('data-dips-shape-layer') === current;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+/**
+ * v1.13.0: 地図に重ねる目印。
+ *  - 離陸地点: オレンジのピン（飛行記録の緯度・経度）
+ *  - 現在地: 青い点（「現在地」で取得した座標）
+ *  - 中心の十字は HTML 側に固定し、離陸地点を中心にしているときだけ案内を出す
+ */
+function renderDipsShapeMarkers_(map) {
+  var wrap = $('#dips-shape-map');
+  if (!wrap) return;
+  var width = wrap.clientWidth;
+  var height = wrap.clientHeight;
+  var pin = $('#dips-shape-takeoff-pin');
+  var dot = $('#dips-shape-gps-dot');
+  var note = $('#dips-shape-origin-note');
+  var flight = findFlightAnywhere_(state.dips.flightId);
+  var takeoff = null;
+  if (flight && flight.lat !== null && flight.lat !== undefined &&
+    flight.lng !== null && flight.lng !== undefined) {
+    var lat = Number(flight.lat);
+    var lng = Number(flight.lng);
+    if (isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      takeoff = { lat: lat, lng: lng };
+    }
+  }
+  function place(el, point) {
+    if (!el) return;
+    if (!point || width <= 0 || height <= 0) {
+      el.classList.add('hidden');
+      return;
+    }
+    var rel = dipsShapeRelativePixel(point.lat, point.lng, map.zoom, map.lat, map.lng);
+    var x = width / 2 + rel.x;
+    var y = height / 2 + rel.y;
+    var inView = x >= -24 && x <= width + 24 && y >= -24 && y <= height + 24;
+    el.classList.toggle('hidden', !inView);
+    if (inView) {
+      el.style.left = x.toFixed(1) + 'px';
+      el.style.top = y.toFixed(1) + 'px';
+    }
+  }
+  place(pin, takeoff);
+  place(dot, map.gps);
+  if (!note) return;
+  var centered = !!takeoff && roundDipsCoord(takeoff.lat) === map.lat && roundDipsCoord(takeoff.lng) === map.lng;
+  note.classList.toggle('hidden', !centered);
+  note.textContent = centered ? '離陸地点を中心に表示しています' : '';
 }
 
 /** 作図を1つ戻せるように、変更前の下書きを積む（最大 20 手） */
@@ -11243,17 +11428,92 @@ function recenterDipsShapeMap_() {
   centerDipsShapeMapTo_(lat, lng);
 }
 
-/** 「現在地」：端末の GPS へ地図を寄せる */
+/** 「現在地」：端末の GPS を取得して地図を寄せ、青い点で示す */
 function locateDipsShapeMap_() {
   if (!navigator.geolocation) {
     toast('この環境では位置情報を利用できません。', 'warn');
     return;
   }
   navigator.geolocation.getCurrentPosition(function (position) {
-    centerDipsShapeMapTo_(position.coords.latitude, position.coords.longitude);
+    var lat = roundDipsCoord(position.coords.latitude);
+    var lng = roundDipsCoord(position.coords.longitude);
+    if (lat === null || lng === null) {
+      toast('現在地を取得できませんでした。', 'warn');
+      return;
+    }
+    state.dips.shapeMap.gps = { lat: lat, lng: lng };
+    centerDipsShapeMapTo_(lat, lng);
   }, function () {
     toast('現在地を取得できませんでした。', 'warn');
   }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+/** 地図の種類（地図／写真）を切り替えて描き直す */
+function setDipsShapeMapLayer_(layerKey) {
+  var map = state.dips.shapeMap;
+  var next = dipsShapeMapLayerKey_(layerKey);
+  if (map.layer === next) return;
+  map.layer = next;
+  renderDipsShapeLayerButtons_(map);
+  drawDipsShapeTiles_();
+}
+
+/** 形状の切替（円／多角形／経路）。隠しの select と下書きを同じ値に保つ */
+function setDipsShapeType_(type) {
+  var sel = $('#dips-shape-type');
+  if (!sel) return;
+  sel.value = type;
+  handleDipsShapeFieldChange_('type');
+}
+
+/** 半径スライダーの操作。数値欄と下書きを同じ値へそろえる（つまみは動かさない） */
+function handleDipsShapeRadiusSlider_() {
+  var slider = $('#dips-shape-radius-slider');
+  var d = state.dips.shapeDraft;
+  if (!slider || !d) return;
+  var r = dipsShapeSliderToRadius_(slider.value);
+  if (r !== d.radiusM) {
+    d.radiusM = r;
+    var num = $('#dips-shape-radius');
+    if (num) num.value = String(r);
+  }
+  renderDipsShapeUi_('radius');
+}
+
+/** 全画面の作図エディタを開く（幅・高さが確定してから地図を描く） */
+function openShapeEditor_() {
+  var flight = findFlightAnywhere_(state.dips.flightId);
+  if (!flight) return;
+  if (!state.dips.shapeDraft || state.dips.shapeFlightId !== String(flight.flightId || '')) {
+    initDipsShapeUi_(flight);
+  }
+  openModal('modal-shape-editor');
+  window.requestAnimationFrame(function () {
+    initDipsShapeMap_(flight);
+    renderDipsShapeUi_();
+  });
+}
+
+/** エディタの「保存」：DIPS の「計画情報を保存」を押すだけ（保存経路は1本に保つ） */
+function submitDipsShapeEditor_() {
+  var btn = $('#dips-plan-save');
+  if (!btn) return;
+  btn.click();
+}
+
+var dipsShapeResizeTimer = 0;
+
+/** 画面の回転・リサイズに合わせて地図を引き直す（連続発火を 300ms でまとめる） */
+function scheduleDipsShapeRedraw_() {
+  var editor = $('#modal-shape-editor');
+  if (!editor || editor.classList.contains('hidden')) return;
+  if (dipsShapeResizeTimer) window.clearTimeout(dipsShapeResizeTimer);
+  dipsShapeResizeTimer = window.setTimeout(function () {
+    dipsShapeResizeTimer = 0;
+    if (editor.classList.contains('hidden')) return;
+    drawDipsShapeTiles_();
+    renderDipsShapeUi_();
+  }, 300);
 }
 
 /**
@@ -11433,6 +11693,8 @@ function handleDipsPlanSubmit(ev) {
   }).then(function () {
     return syncFlightStatusToBff(flightId);
   }).then(function () {
+    // v1.13.0: エディタから保存したときは、保存後にエディタを閉じて転記モーダルへ戻す
+    closeModal('modal-shape-editor');
     renderDipsModal_();
   }).catch(function (err) {
     toast(err.message || '保存に失敗しました。', 'error');
@@ -11818,7 +12080,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-delete-flight', 'modal-junk', 'modal-dips', 'modal-field', 'modal-emergency', 'modal-stamp-confirm', 'modal-dji-conflict'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-delete-flight', 'modal-junk', 'modal-dips', 'modal-shape-editor', 'modal-field', 'modal-emergency', 'modal-stamp-confirm', 'modal-dji-conflict'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -11828,12 +12090,23 @@ function openModal(id) {
   document.body.style.overflow = 'hidden';
 }
 
+/** 開いているモーダルが1つでも残っているか（重ねて開くモーダルのため） */
+function hasOpenModal_() {
+  for (var i = 0; i < MODAL_IDS.length; i += 1) {
+    var node = document.getElementById(MODAL_IDS[i]);
+    if (node && !node.classList.contains('hidden')) return true;
+  }
+  return false;
+}
+
 function closeModal(id) {
   var el = document.getElementById(id);
   if (!el) return;
   el.classList.add('hidden');
   el.classList.remove('flex');
-  document.body.style.overflow = '';
+  // v1.13.0: 作図エディタを DIPS 転記の上に重ねるため、下のモーダルが開いている間は
+  // 本文のスクロールを止めたままにする（単純に '' へ戻すと下のモーダルが動く）。
+  document.body.style.overflow = hasOpenModal_() ? 'hidden' : '';
 }
 
 function closeAllModals() {
@@ -14719,6 +14992,10 @@ var ENV_MAP_DEFAULT_ZOOM = 16;
 var ENV_MAP_MAX_ZOOM = 21;
 var ENV_MAP_TILE_SIZE = 256;
 var ENV_MAP_LAYERS = {
+  std: {
+    label: '標準地図',
+    url: 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png'
+  },
   photo: {
     label: '空中写真',
     url: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg'
@@ -16586,17 +16863,24 @@ function bindEvents() {
   if (shapeUndoBtn) shapeUndoBtn.addEventListener('click', undoDipsShape_);
   var shapeToApprovalBtn = $('#dips-shape-to-approval');
   if (shapeToApprovalBtn) shapeToApprovalBtn.addEventListener('click', handleDipsShapeToApproval_);
-  // 折りたたみ（計画情報を編集）を開いたときは幅・高さが確定してからタイルを描く
-  var dipsPlanEditor = $('#dips-plan-editor');
-  if (dipsPlanEditor) {
-    dipsPlanEditor.addEventListener('toggle', function () {
-      if (!dipsPlanEditor.open) return;
-      var editorFlight = findFlightAnywhere_(state.dips.flightId);
-      if (!editorFlight) return;
-      var editorCenter = resolveDipsShapeMapCenter_(editorFlight);
-      if (editorCenter) centerDipsShapeMapTo_(editorCenter.lat, editorCenter.lng);
+  // v1.13.0: 形状の全画面エディタ（開く・保存・形状の切替・地図の種類・半径スライダー・リサイズ）
+  var shapeOpenBtn = $('#dips-shape-open');
+  if (shapeOpenBtn) shapeOpenBtn.addEventListener('click', openShapeEditor_);
+  var shapeSaveBtn = $('#dips-shape-save');
+  if (shapeSaveBtn) shapeSaveBtn.addEventListener('click', submitDipsShapeEditor_);
+  var shapeRadiusSlider = $('#dips-shape-radius-slider');
+  if (shapeRadiusSlider) shapeRadiusSlider.addEventListener('input', handleDipsShapeRadiusSlider_);
+  $$('[data-dips-shape-seg]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setDipsShapeType_(btn.getAttribute('data-dips-shape-seg'));
     });
-  }
+  });
+  $$('[data-dips-shape-layer]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setDipsShapeMapLayer_(btn.getAttribute('data-dips-shape-layer'));
+    });
+  });
+  window.addEventListener('resize', scheduleDipsShapeRedraw_);
   // 段階C-2b: 照合メモは承認を切り替えたときだけ再評価する（保存・同期はしない）
   var dipsApprovalSelect = $('#dips-approval-select');
   if (dipsApprovalSelect) {
@@ -16673,7 +16957,14 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') closeAllModals();
+    if (ev.key !== 'Escape') return;
+    // v1.13.0: 作図エディタを開いているときは、それだけを閉じる（下の DIPS 転記は残す）
+    var shapeEditor = document.getElementById('modal-shape-editor');
+    if (shapeEditor && !shapeEditor.classList.contains('hidden')) {
+      closeModal('modal-shape-editor');
+      return;
+    }
+    closeAllModals();
   });
 }
 

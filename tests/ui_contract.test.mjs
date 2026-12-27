@@ -361,7 +361,7 @@ test('v1.12.0: 形状の地図作図UI（点＋半径・経路・多角形）の
     '保存後に作図の下書きを作り直していません');
 
   // タイルは既存の地理院タイル URL を使い回す（追加ライブラリなし）
-  assert.match(JS, /var DIPS_SHAPE_MAP_LAYER = 'pale';/);
+  assert.match(JS, /var DIPS_SHAPE_MAP_LAYER_DEFAULT = 'std';/);
   assert.match(JS, /img\.src = envMapTileUrl\(layer, zoom, envMapWrapX\(tileX, zoom\), tileY\)/);
   assert.match(JS, /setDipsShapeMapNote_\('地図タイルを取得できませんでした/);
   assert.ok(!/html2canvas|leaflet|mapbox/i.test(JS.slice(JS.indexOf('function drawDipsShapeTiles_'), JS.indexOf('function writeDipsShapeInputs_'))),
@@ -376,6 +376,77 @@ test('v1.12.0: 形状の地図作図UI（点＋半径・経路・多角形）の
   // 通報用サマリーは形状を項目に分ける（1項目にまとめない）
   assert.ok(!/dipsItem_\('shape', /.test(JS), '形状が1項目のままです');
   assert.match(JS, /\.concat\(buildDipsShapeItems_\(f\.shape\)\)/);
+});
+
+test('v1.13.0: 形状の全画面エディタ（地図/写真切替・中心/離陸/現在地の目印）を固定する', () => {
+  // 全画面（100dvh）のエディタを重ねる。DIPS 転記モーダルには要約と入口だけを置く
+  assert.match(HTML, /<div id="modal-shape-editor" class="fixed inset-0 z-\[70\] hidden/);
+  assert.match(HTML, /h-\[100dvh\]/);
+  assert.match(JS, /var MODAL_IDS = \[[^\]]*'modal-dips', 'modal-shape-editor', 'modal-field'/);
+  assert.match(HTML, /id="dips-shape-summary"/);
+  assert.match(HTML, /id="dips-shape-open"/);
+
+  // 作図に使う要素はエディタ側へ移した（ID は変えない＝既存の保存経路がそのまま使える）
+  assert.match(HTML, /形状・飛行範囲（地図で作図）<\/p>\n            <p id="dips-shape-summary"/);
+  assert.match(JS, /function renderDipsShapeSummary_\(\)/);
+  assert.match(JS, /out\.textContent = line \|\| DIPS_SHAPE_UNSET_TEXT;/);
+
+  // 地図の種類: 標準地図（std）を既定に、地図／写真の2択
+  assert.match(HTML, /data-dips-shape-layer="std"/);
+  assert.match(HTML, /data-dips-shape-layer="photo"/);
+  assert.match(HTML, /aria-label="地図の種類"/);
+  assert.match(JS, /var DIPS_SHAPE_MAP_LAYER_ORDER = \['std', 'photo'\];/);
+  assert.match(JS, /std: \{\n    label: '標準地図',\n    url: 'https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz\/std\/\{z\}\/\{x\}\/\{y\}\.png'\n  \},/);
+  assert.match(JS, /function setDipsShapeMapLayer_\(layerKey\)/);
+  assert.match(JS, /map\.layer = layerKey;/);
+  assert.match(JS, /renderDipsShapeLayerButtons_\(map\);/);
+
+  // 目印: 中心の十字（固定）・離陸地点のピン・現在地の点と、中心の案内
+  assert.match(HTML, /id="dips-shape-takeoff-pin"/);
+  assert.match(HTML, /id="dips-shape-gps-dot"/);
+  assert.match(HTML, /id="dips-shape-origin-note"/);
+  assert.match(HTML, /stroke="#0f172a"/);
+  assert.match(JS, /function renderDipsShapeMarkers_\(map\)/);
+  assert.match(JS, /離陸地点を中心に表示しています/);
+  assert.match(JS, /state\.dips\.shapeMap\.gps = \{ lat: lat, lng: lng \};/);
+
+  // 形状は3分割のセグメント（隠し select と下書きを同期）＋半径はスライダーと数値
+  assert.match(HTML, /id="dips-shape-type-seg"/);
+  assert.match(HTML, /data-dips-shape-seg="circle"/);
+  assert.match(HTML, /<select id="dips-shape-type" class="sr-only"/);
+  assert.match(JS, /function setDipsShapeType_\(type\)/);
+  assert.match(JS, /function renderDipsShapeSegments_\(d\)/);
+  assert.match(HTML, /id="dips-shape-radius-slider" type="range" min="0" max="1000"/);
+  assert.match(JS, /function dipsShapeSliderToRadius_\(sliderValue\)/);
+  assert.match(JS, /function dipsShapeRadiusToSlider_\(radiusM\)/);
+  assert.match(JS, /function handleDipsShapeRadiusSlider_\(\)/);
+
+  // 円も多角形・経路と同じ青で描く（赤は使わない）
+  assert.match(JS, /fill="rgba\(29,78,216,0\.16\)" stroke="#1d4ed8"/);
+  assert.ok(!/stroke="#dc2626"/.test(JS.slice(JS.indexOf('function renderDipsShapeOverlay_'), JS.indexOf('function renderDipsShapeControls_'))),
+    '円だけ赤のままです');
+
+  // 保存は DIPS の「計画情報を保存」を押す（保存経路を1本に保つ）→ 保存後にエディタを閉じる
+  assert.match(HTML, /id="dips-shape-save"/);
+  assert.match(JS, /function submitDipsShapeEditor_\(\)/);
+  assert.match(JS, /btn\.click\(\);/);
+  assert.match(JS, /closeModal\('modal-shape-editor'\);\n    renderDipsModal_\(\);/);
+
+  // 重ねたモーダルの本文スクロールは、下のモーダルが残っている間は止めたまま
+  assert.match(JS, /function hasOpenModal_\(\)/);
+  assert.match(JS, /document\.body\.style\.overflow = hasOpenModal_\(\) \? 'hidden' : '';/);
+  // Esc は作図エディタだけを閉じる（下の DIPS 転記は残す）
+  assert.match(JS, /if \(shapeEditor && !shapeEditor\.classList\.contains\('hidden'\)\) \{\n      closeModal\('modal-shape-editor'\);\n      return;\n    \}\n    closeAllModals\(\);/);
+
+  // タイル取得失敗時の方眼、リサイズの間引き、トーストは最前面
+  assert.match(HTML, /\.shape-map-fallback \{/);
+  assert.match(JS, /wrap\.classList\.toggle\('shape-map-fallback', !map\.ready\)/);
+  assert.match(JS, /function scheduleDipsShapeRedraw_\(\)/);
+  assert.match(JS, /window\.addEventListener\('resize', scheduleDipsShapeRedraw_\)/);
+  assert.match(HTML, /<div id="toast" class="pointer-events-none fixed inset-x-0 bottom-24 z-\[90\]/);
+  // 前面に出したトーストがモーダルのボタンを覆って押せなくならないよう、クリックは通す
+  assert.match(JS, /el\.className = 'pointer-events-none w-full max-w-md rounded-xl px-4 py-3/);
+  assert.ok(!/pointer-events-auto w-full max-w-md/.test(JS), 'トーストがモーダルのクリックを遮ります');
 });
 
 test('段階C-2a: DIPS 対応表の出典記録と公式表記の整合を固定する', () => {
@@ -623,7 +694,7 @@ test('v1.11.0: 現場運用セット（携行ビュー・緊急時カード・�
   assert.match(JS, /state\.entry\.category = null;\n  stopRunAllFlow_\(\);\n  \/\/ v1\.11\.0: 打刻メタ・保留中の確認は保存後に持ち越さない\n  resetStampState_\(\);/);
   assert.match(JS, /\['takeoffStampTime', 'takeoffStampAt', 'landingStampTime', 'landingStampAt'\]\.forEach/);
 
-  // フッターのバージョン表記を v1.12.0 に揃える
-  assert.match(HTML, /<span id="app-version">1\.12\.0<\/span>/);
-  assert.match(JS, /version: '1\.12\.0-local',/);
+  // フッターのバージョン表記を v1.13.0 に揃える
+  assert.match(HTML, /<span id="app-version">1\.13\.0<\/span>/);
+  assert.match(JS, /version: '1\.13\.0-local',/);
 });

@@ -48,6 +48,25 @@ function isoOffset(days) {
   return fmt.format(new Date(Date.now() + days * 86400000));
 }
 
+/**
+ * v1.13.0: 全画面の作図エディタを開き、地図の大きさが確定するまで待つ。
+ * waitTiles=false はタイル取得失敗の検証用（地図の大きさだけを待つ）。
+ */
+async function openShapeEditor(page, waitTiles = true) {
+  await page.evaluate(() => document.querySelector('#dips-shape-open').click());
+  await page.waitForFunction(() => {
+    const ed = document.querySelector('#modal-shape-editor');
+    return ed && !ed.classList.contains('hidden');
+  });
+  await waitFor(() => page.evaluate((tiles) => {
+    const el = document.querySelector('#dips-shape-map');
+    if (!el || el.classList.contains('hidden') || el.clientWidth === 0) return false;
+    if (!tiles) return true;
+    const imgs = Array.from(el.querySelectorAll('#dips-shape-map-tiles img'));
+    return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+  }, waitTiles), { message: '作図地図とタイルが描画されません' });
+}
+
 /** 作図の検証に必要な最小データ（形状は未設定から始める） */
 function buildShapeStore() {
   const base = buildStore();
@@ -183,7 +202,6 @@ async function main() {
       const modal = document.querySelector('#modal-dips');
       return modal && !modal.classList.contains('hidden');
     });
-    await page.evaluate(() => { document.querySelector('#dips-plan-editor').open = true; });
 
     await page.evaluate(() => {
       // 地図上の (x, y) px をタップ（PointerEvent を直接投げる）
@@ -207,12 +225,7 @@ async function main() {
       };
     });
 
-    await waitFor(() => page.evaluate(() => {
-      const el = document.querySelector('#dips-shape-map');
-      if (!el || el.classList.contains('hidden') || el.clientWidth === 0) return false;
-      const imgs = Array.from(el.querySelectorAll('#dips-shape-map-tiles img'));
-      return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
-    }), { message: '作図地図とタイルが描画されません' });
+    await openShapeEditor(page);
 
     // 1) 地図の表示（出典・案内・初期状態）
     const initial = await page.evaluate(() => {
@@ -388,30 +401,42 @@ async function main() {
     assert(polygon.hint.indexOf('3点以上') !== -1, '多角形の案内文が違います: ' + polygon.hint);
     console.log('4) 多角形: 3点タップ／頂点一覧／地図の重ね書き OK');
 
-    // 4-1) 390x844 で横スクロールが出ない（頂点一覧と操作ボタンがある状態で）
+    // 4-1) 390x844 で横スクロールが出ない（全画面エディタ・頂点一覧・操作バー）
+    await page.evaluate(() => { document.querySelector('#dips-shape-vertices-details').open = true; });
     const layout = await page.evaluate(() => {
-      const modal = document.querySelector('#modal-dips');
-      const body = modal.querySelector('.overflow-y-auto');
+      const editor = document.querySelector('#modal-shape-editor');
+      const sheet = document.querySelector('#shape-editor-sheet');
+      const actions = document.querySelector('#dips-shape-actions');
       const map = document.querySelector('#dips-shape-map');
       const vertexList = document.querySelector('#dips-shape-vertex-list');
       return {
         innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
         docScrollWidth: document.documentElement.scrollWidth,
-        modalScrollWidth: modal.scrollWidth,
-        bodyScrollWidth: body ? body.scrollWidth : 0,
+        editorScrollWidth: editor.scrollWidth,
+        editorHeight: editor.clientHeight,
+        sheetScrollWidth: sheet ? sheet.scrollWidth : 0,
         mapOverflowHidden: map.className.indexOf('overflow-hidden') !== -1,
+        actionsScrollWidth: actions ? actions.scrollWidth : 0,
+        actionsClientWidth: actions ? actions.clientWidth : 0,
+        actionsHeight: actions ? actions.clientHeight : 0,
         vertexListScrollWidth: vertexList.scrollWidth,
         vertexListClientWidth: vertexList.clientWidth
       };
     });
     assert(layout.docScrollWidth <= layout.innerWidth,
       'ページで横スクロールが発生しています: ' + layout.docScrollWidth + ' > ' + layout.innerWidth);
-    assert(layout.modalScrollWidth <= layout.innerWidth, 'モーダルで横スクロールが発生しています');
-    assert(layout.bodyScrollWidth <= layout.innerWidth, 'モーダル本文で横スクロールが発生しています');
+    assert(layout.editorScrollWidth <= layout.innerWidth, 'エディタで横スクロールが発生しています');
+    assert(layout.sheetScrollWidth <= layout.innerWidth, 'エディタのシートで横スクロールが発生しています');
+    assert(layout.editorHeight >= layout.innerHeight - 2,
+      'エディタが画面いっぱいになっていません: ' + layout.editorHeight + ' / ' + layout.innerHeight);
     assert(layout.mapOverflowHidden, '地図の外へタイルがはみ出します（overflow-hidden がありません）');
+    assert(layout.actionsScrollWidth <= layout.actionsClientWidth + 1,
+      '操作バーがはみ出しています: ' + layout.actionsScrollWidth + ' > ' + layout.actionsClientWidth);
+    assert(layout.actionsHeight <= 90, '操作バーのボタンが折り返しています: 高さ ' + layout.actionsHeight);
     assert(layout.vertexListScrollWidth <= layout.vertexListClientWidth + 1,
       '頂点一覧で横スクロールが発生しています: ' + layout.vertexListScrollWidth + ' > ' + layout.vertexListClientWidth);
-    console.log('4-1) 390x844 横スクロールなし（地図・頂点一覧）OK');
+    console.log('4-1) 390x844 横スクロールなし（全画面エディタ・地図・頂点一覧）OK');
 
     // 4-2) 頂点の移動・並べ替え・削除・取り消し
     const vertexOps = await page.evaluate(() => {
@@ -495,6 +520,15 @@ async function main() {
     assert(savedPolygon.text.indexOf('多角形') !== -1, '形状（多角形）がサマリーに出ていません');
     console.log('5) 多角形の保存（中心なし・頂点2点）／3点未満は要確認 OK');
 
+    // v1.13.0: 保存するとエディタは閉じる。続けて作図するので開き直す
+    await page.evaluate(() => {
+      const editor = document.querySelector('#modal-shape-editor');
+      if (!editor.classList.contains('hidden')) {
+        throw new Error('保存後も作図エディタが開いたままです');
+      }
+    });
+    await openShapeEditor(page);
+
     // 6) 円を保存 → 中心が6桁で残り、半径と中心がサマリーの項目になる
     //    （多角形の頂点は削除してから円へ切り替える）
     await page.evaluate(() => {
@@ -505,7 +539,8 @@ async function main() {
       window.__shapeSet('#dips-shape-type', 'circle', 'change');
       window.__shapeSet('#dips-shape-radius', '120', 'change');
       window.__shapeTap(180, 120);
-      document.querySelector('#dips-plan-save').click();
+      // エディタの「保存」（DIPS の「計画情報を保存」を押すのと同じ）
+      document.querySelector('#dips-shape-save').click();
     });
     await waitFor(() => page.evaluate(() => {
       const f = window.__flight();
@@ -539,6 +574,8 @@ async function main() {
     assert(savedCircle.bff.indexOf('"shape"') === -1, 'BFF 同期 body に shape が入っています');
     console.log('6) 円の保存（6桁・中心の項目）／BFFへ shape を送らない OK');
 
+    await openShapeEditor(page);
+
     // 7) 経路: 2点 + 経路メモ → 保存（2点は要確認にしない）
     await page.evaluate(() => {
       window.__shapeSet('#dips-shape-type', 'route', 'change');
@@ -560,7 +597,7 @@ async function main() {
     assert(routeDraft.textarea.split('\n').length === 2, '経路の頂点テキストが2行ではありません');
     assert(routeDraft.hint.indexOf('2点以上') !== -1, '経路の案内文が違います: ' + routeDraft.hint);
 
-    await page.evaluate(() => document.querySelector('#dips-plan-save').click());
+    await page.evaluate(() => document.querySelector('#dips-shape-save').click());
     await waitFor(() => page.evaluate(() => {
       const f = window.__flight();
       return f && f.shape.type === 'route' && f.shape.vertices.length === 2 &&
@@ -587,12 +624,12 @@ async function main() {
     assert(savedRoute.hasMemo, '経路メモがサマリーに出ていません');
     console.log('7) 経路: 2点で線／経路メモ／2点は要確認にしない OK');
 
-    await page.screenshot({ path: SHOT_PATH });
-
     // 8) タイルが取得できなくても、案内が出てタップで作図できる
     assert(consoleErrors.length === 0,
       '作図中に console error が発生しました: ' + consoleErrors.join(' / '));
     assert(pageErrors.length === 0, '作図中にJSエラーが発生しました: ' + pageErrors.join(' / '));
+    await openShapeEditor(page);
+    await page.screenshot({ path: SHOT_PATH });
     tileMode = 'fail';
     const offline = await page.evaluate(() => {
       document.querySelector('#dips-shape-zoom-in').click();
@@ -623,7 +660,9 @@ async function main() {
     assert(offline.count === 3, 'タイルが取れなくてもタップで頂点を追加できません: ' + offline.count);
     console.log('8) タイル取得不可でも案内＋タップ作図 OK');
 
-    // 9) モーダルを閉じ、日誌カードの詳細に作図結果の1行が出る
+    // 9) エディタとモーダルを閉じ、日誌カードの詳細に作図結果の1行が出る
+    await page.evaluate(() => document.querySelector('#modal-shape-editor [data-close="modal-shape-editor"]').click());
+    await page.waitForFunction(() => document.querySelector('#modal-shape-editor').classList.contains('hidden'));
     await page.evaluate(() => document.querySelector('#modal-dips [data-close="modal-dips"]').click());
     await page.waitForFunction(() => document.querySelector('#modal-dips').classList.contains('hidden'));
     await page.evaluate(() => document.querySelector('[data-tab="log"]').click());

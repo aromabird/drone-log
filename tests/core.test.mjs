@@ -81,7 +81,10 @@ const {
   dipsShapeRadiusPx,
   dipsShapePixelToLngLat,
   dipsShapeRelativePixel,
+  dipsShapeSliderToRadius_,
+  dipsShapeRadiusToSlider_,
   DIPS_SHAPE_MAX_RADIUS_M,
+  DIPS_SHAPE_RADIUS_SLIDER_MAX,
   DIPS_SHAPE_MAX_VERTICES,
   DIPS_SHAPE_UNSET_TEXT,
   evaluateApprovalCoverage,
@@ -979,6 +982,44 @@ test('v1.12.0 形状: 地図の座標変換（往復・向き・距離・半径�
   assert.ok(Math.abs(same.x) < 1e-9 && Math.abs(same.y) < 1e-9);
   const shifted = dipsShapeRelativePixel(35.681236, 139.777125, 16, 35.681236, 139.767125);
   assert.ok(shifted.x > 0, '東にある点は右（x が正）');
+});
+
+test('v1.13.0 半径スライダー: 0〜1000 を 1〜5000m へ対数で割り当てる', () => {
+  assert.equal(DIPS_SHAPE_RADIUS_SLIDER_MAX, 1000);
+  // 両端は 1m / 5000m
+  assert.equal(dipsShapeSliderToRadius_(0), 1);
+  assert.equal(dipsShapeSliderToRadius_(1000), DIPS_SHAPE_MAX_RADIUS_M);
+  // 範囲外は丸める
+  assert.equal(dipsShapeSliderToRadius_(-50), 1);
+  assert.equal(dipsShapeSliderToRadius_(9999), DIPS_SHAPE_MAX_RADIUS_M);
+  assert.equal(dipsShapeSliderToRadius_('abc'), 1);
+  // 中央は幾何平均あたり（1 と 5000 の対数の中点 = 約 70.7m）で、線形（2500m）ではない
+  const mid = dipsShapeSliderToRadius_(500);
+  assert.ok(mid > 65 && mid < 76, '中央の半径が想定外: ' + mid);
+  // 同じスライダー幅でも、小さい半径のほうが細かく動く（対数の割り当て）
+  const low = dipsShapeSliderToRadius_(200) - dipsShapeSliderToRadius_(100);
+  const high = dipsShapeSliderToRadius_(900) - dipsShapeSliderToRadius_(800);
+  assert.ok(high > low * 10, '対数の割り当てになっていない: ' + low + ' / ' + high);
+  // 0→1000 で単調に増える
+  let prev = 0;
+  for (let v = 0; v <= 1000; v += 1) {
+    const r = dipsShapeSliderToRadius_(v);
+    assert.ok(r >= prev, 'スライダーで半径が減った: ' + v);
+    prev = r;
+  }
+
+  // 半径 → スライダー → 半径 の往復で元の半径に戻る（小数の丸めの範囲で）
+  [1, 30, 120, 150, 500, 1234, 5000].forEach((radius) => {
+    const slider = dipsShapeRadiusToSlider_(radius);
+    assert.ok(slider >= 0 && slider <= 1000, 'スライダーの範囲外: ' + slider);
+    const back = dipsShapeSliderToRadius_(slider);
+    assert.ok(Math.abs(back - radius) <= Math.max(1, radius * 0.02),
+      '往復で半径がずれる: ' + radius + ' → ' + slider + ' → ' + back);
+  });
+  // 未設定（0）と 1m はスライダー 0
+  assert.equal(dipsShapeRadiusToSlider_(0), 0);
+  assert.equal(dipsShapeRadiusToSlider_(1), 0);
+  assert.equal(dipsShapeRadiusToSlider_(null), 0);
 });
 
 test('parseDipsVertices: 緯度経度の範囲外・不正行を捨てる', () => {
