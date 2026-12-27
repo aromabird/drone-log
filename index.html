@@ -369,6 +369,10 @@
           <span class="num">今月 <span id="entry-month-flights">0</span>件 / <span id="entry-month-hours">0</span>h</span>
         </p>
       </div>
+      <!-- v1.11.0: 現場携行ビュー（第三者への提示用） -->
+      <button type="button" id="btn-open-field" class="help-btn" aria-label="現場携行ビューを開く" title="現場携行ビュー">
+        <i class="fas fa-address-card" aria-hidden="true"></i>
+      </button>
       <button type="button" id="btn-open-help" class="help-btn" aria-label="使い方と注意事項を開く">
         <i class="fas fa-circle-question" aria-hidden="true"></i>
       </button>
@@ -1063,6 +1067,17 @@
                 <span id="duration-hint" class="text-xs text-amber-600"></span>
               </div>
               <p class="err" data-error="flight-duration"></p>
+            </div>
+
+            <!-- v1.11.0: 打刻の記録（監査用の表示）と緊急時カードへの入口 -->
+            <div class="field sm:col-span-2">
+              <div class="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                <p id="stamp-status" class="min-w-0 flex-1 text-sm font-semibold text-slate-600">離着陸は未打刻です。</p>
+                <button type="button" id="btn-open-emergency" title="緊急時の連絡先と初動の目安を開きます"
+                        class="action-btn action-btn--stamp shrink-0 px-3 text-sm">
+                  <i class="fas fa-phone-volume" aria-hidden="true"></i>緊急時カード
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1945,7 +1960,7 @@
   </main>
 
   <footer class="mt-6 pb-6 text-center text-sm text-slate-400">
-    <p>D-log（ディーログ） v<span id="app-version">1.10.0</span> ・ 国交省 様式1〜3 準拠</p>
+    <p>D-log（ディーログ） v<span id="app-version">1.11.0</span> ・ 国交省 様式1〜3 準拠</p>
     <p class="mt-1">記録はこの端末のブラウザ内に保存されます。バックアップは CSV / Excel 出力をご利用ください。法定点検の要否は必ず原典でご確認ください。</p>
   </footer>
 </div>
@@ -2252,6 +2267,14 @@
           DJI の飛行ログ（.txt）を取り込むと、時刻と座標を自動転記できます。
         </div>
       </details>
+      <details data-help-section="field-ops">
+        <summary><i class="fas fa-address-card text-brand-600" aria-hidden="true"></i>現場携行ビュー・緊急時カード</summary>
+        <div>
+          ヘッダーの名刺アイコンから<b>現場携行ビュー</b>を開き、承認番号・技能証明・機体登録・保険を大きく表示できます（関係者に提示する画面・端末内の値のみ）。
+          緊急時は「緊急時カード」で緊急連絡先と初動の目安を確認できます。法的な報告義務の判断は操縦者が行います。<br>
+          離陸・着陸の打刻は、すでに時刻が入っている場合に上書き確認を表示します。DJI ログの内容が入力と異なる場合も、置き換えるかを確認します。
+        </div>
+      </details>
       <details data-help-section="save">
         <summary><i class="fas fa-floppy-disk text-slate-600" aria-hidden="true"></i>保存・再開</summary>
         <div>
@@ -2490,6 +2513,92 @@
     <div class="border-t border-slate-200 px-3 py-2">
       <button type="button" id="dips-copy-all" class="action-btn action-btn--save min-h-[48px] w-full">全体コピー（控・確認用）</button>
       <p class="mt-1 text-center text-xs leading-relaxed text-slate-500">項目コピーは「値のみ」、ブロック／全体コピーは「項目名: 値」です。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 現場運用セット（v1.11.0） ===================== -->
+<!-- 現場携行ビュー: 承認番号・技能証明・保険を大きく表示する（関係者への提示用） -->
+<div id="modal-field" class="fixed inset-0 z-[65] hidden items-end justify-center bg-slate-900/60" role="dialog" aria-modal="true" aria-labelledby="field-view-title">
+  <div class="flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl">
+    <div class="flex items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div class="min-w-0">
+        <h3 id="field-view-title" class="text-lg font-black text-slate-900"><i class="fas fa-address-card mr-1.5 text-brand-600" aria-hidden="true"></i>現場携行ビュー</h3>
+        <p class="mt-0.5 text-xs font-semibold text-slate-500">関係者に提示する画面です。番号・氏名・保険は端末内の入力内容をそのまま表示します。</p>
+      </div>
+      <button type="button" data-close="modal-field" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="閉じる">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <label for="field-view-target" class="block text-xs font-semibold text-slate-600">表示する飛行記録</label>
+      <select id="field-view-target" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"></select>
+      <div id="field-view-body" class="mt-3 space-y-2"></div>
+      <p class="mt-3 text-xs leading-relaxed text-slate-500">
+        表示内容は端末内の入力（承認・機体・操縦者・保険）から作ります。BFF へは送信しません。
+      </p>
+    </div>
+    <div class="border-t border-slate-200 px-4 py-3">
+      <button type="button" id="btn-field-emergency" class="action-btn action-btn--stamp min-h-[48px] w-full">
+        <i class="fas fa-phone-volume" aria-hidden="true"></i>緊急時カードを開く
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 緊急時カード: 連絡先と初動の目安（法的判断は操縦者） -->
+<div id="modal-emergency" class="fixed inset-0 z-[70] hidden items-end justify-center bg-slate-900/70" role="dialog" aria-modal="true" aria-labelledby="emergency-title">
+  <div class="flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl">
+    <div class="flex items-start justify-between gap-2 border-b border-rose-200 bg-rose-50 px-4 py-3">
+      <div class="min-w-0">
+        <h3 id="emergency-title" class="text-lg font-black text-rose-900"><i class="fas fa-truck-medical mr-1.5" aria-hidden="true"></i>緊急時カード</h3>
+        <p class="mt-0.5 text-xs font-semibold text-rose-700">安全確保 → 救護 → 関係先への連絡の順に確認します。</p>
+      </div>
+      <button type="button" data-close="modal-emergency" class="rounded-lg p-2 text-rose-500 hover:bg-rose-100" aria-label="閉じる">
+        <i class="fas fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <p class="text-xs font-bold text-slate-500">緊急連絡先（飛行記録・承認の入力値）</p>
+      <p id="emergency-contact" class="mt-1 text-2xl font-black leading-snug text-slate-900">未入力</p>
+      <p id="emergency-source" class="mt-1 text-xs text-slate-500"></p>
+      <a id="emergency-contact-link" href="#" class="mt-2 hidden min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-base font-bold text-white">
+        <i class="fas fa-phone" aria-hidden="true"></i>電話をかける
+      </a>
+      <p class="mt-2 text-xs leading-relaxed text-slate-600">
+        救急 119 / 警察 110。保険会社の事故受付窓口は保険証券で確認し、その番号へ連絡します。
+      </p>
+      <ol id="emergency-steps" class="mt-3 space-y-2"></ol>
+      <p id="emergency-disclaimer" class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600"></p>
+    </div>
+    <div class="border-t border-slate-200 px-4 py-3">
+      <button type="button" data-close="modal-emergency" class="action-btn action-btn--stamp min-h-[48px] w-full">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 打刻の上書き確認（すでに時刻が入っているときだけ出す） -->
+<div id="modal-stamp-confirm" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="stamp-confirm-title">
+  <div class="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl">
+    <h3 id="stamp-confirm-title" class="text-lg font-bold text-slate-900">打刻を上書きしますか？</h3>
+    <p id="stamp-confirm-text" class="mt-2 text-sm leading-relaxed text-slate-700"></p>
+    <p class="mt-2 text-xs leading-relaxed text-slate-500">上書きすると、いま入っている時刻は失われます。</p>
+    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <button type="button" data-close="modal-stamp-confirm" class="action-btn action-btn--stamp min-h-[48px] w-full">やめる</button>
+      <button type="button" id="btn-stamp-confirm" class="action-btn action-btn--save min-h-[48px] w-full">打刻する</button>
+    </div>
+  </div>
+</div>
+
+<!-- DJI ログと入力内容の競合確認（黙って上書きしない） -->
+<div id="modal-dji-conflict" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="dji-conflict-title">
+  <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-xl">
+    <h3 id="dji-conflict-title" class="text-lg font-bold text-slate-900">DJIログの内容が入力と一致しません</h3>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">どちらの値を日誌に使うか選んでください。打刻の記録（時刻・打刻日時）は監査用に残ります。</p>
+    <div id="dji-conflict-body" class="mt-3 space-y-2"></div>
+    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <button type="button" id="btn-dji-keep" class="action-btn action-btn--stamp min-h-[48px] w-full">いまの入力を残す</button>
+      <button type="button" id="btn-dji-apply" class="action-btn action-btn--save min-h-[48px] w-full">DJIログで置き換える</button>
     </div>
   </div>
 </div>
@@ -3107,6 +3216,10 @@ function migrateStoreData_(db) {
     if (typeof record.emergencyContact !== 'string') { record.emergencyContact = ''; changed = true; }
     if (typeof record.altitudeText !== 'string') { record.altitudeText = ''; changed = true; }
     if (typeof record.speedText !== 'string') { record.speedText = ''; changed = true; }
+    // v1.11.0: 離着陸の打刻メタ（端末内のみ。BFF同期bodyには追加しない）
+    ['takeoffStampTime', 'takeoffStampAt', 'landingStampTime', 'landingStampAt'].forEach(function (key) {
+      if (typeof record[key] !== 'string') { record[key] = ''; changed = true; }
+    });
     if (!isFinite(Number(record.maxFlightMinutes)) || Number(record.maxFlightMinutes) < 0) {
       record.maxFlightMinutes = 0;
       changed = true;
@@ -5127,6 +5240,257 @@ function filterTombstonedInspections_(tombstones, inspections) {
   return (inspections || []).filter(function (i) { return !i || !dead[String(i.flightId || '')]; });
 }
 
+/* ===== v1.11.0: 現場運用セット（打刻メタ・競合検出・携行ビュー・緊急時カード） =====
+ * DOM・ストレージ・通信に触らない純粋ロジックのみ。
+ */
+
+/** 打刻メタ（離着陸の時刻と打刻日時）を4項目の文字列に揃える */
+function normalizeStampMeta_(input) {
+  var s = input || {};
+  var out = {};
+  ['takeoffStampTime', 'landingStampTime'].forEach(function (key) {
+    out[key] = timeFromIso_(s[key]);
+  });
+  ['takeoffStampAt', 'landingStampAt'].forEach(function (key) {
+    var text = String(s[key] || '');
+    out[key] = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? text : '';
+  });
+  return out;
+}
+
+/**
+ * 打刻メタをマージする（incoming の時刻が空なら既存の組を残す）。
+ * 保存・DJI 取り込みで既存の打刻を黙って消さないための関数。
+ */
+function buildStampMeta_(existing, incoming) {
+  var old = normalizeStampMeta_(existing);
+  var next = normalizeStampMeta_(incoming);
+  var out = {};
+  ['takeoff', 'landing'].forEach(function (prefix) {
+    var timeKey = prefix + 'StampTime';
+    var atKey = prefix + 'StampAt';
+    out[timeKey] = next[timeKey] || old[timeKey];
+    out[atKey] = next[timeKey] ? next[atKey] : old[atKey];
+  });
+  return out;
+}
+
+/** 打刻メタの表示要素（未打刻の側は含めない） */
+function stampMetaEntries_(meta) {
+  var m = normalizeStampMeta_(meta);
+  var out = [];
+  if (m.takeoffStampTime) {
+    out.push({ field: 'takeoff', label: '離陸', time: m.takeoffStampTime, at: m.takeoffStampAt });
+  }
+  if (m.landingStampTime) {
+    out.push({ field: 'landing', label: '着陸', time: m.landingStampTime, at: m.landingStampAt });
+  }
+  return out;
+}
+
+/** 打刻メタの1行要約（フェーズ3の表示用） */
+function formatStampStatus_(meta) {
+  var entries = stampMetaEntries_(meta);
+  if (!entries.length) return '離着陸は未打刻です。';
+  return entries.map(function (e) {
+    return e.label + ' ' + e.time + (e.at ? '（' + e.at + ' 打刻）' : '');
+  }).join(' / ');
+}
+
+/** 打刻の判定: empty=そのまま打刻 / confirm=上書き確認 / noop=同じ時刻 / invalid=時刻不正 */
+function stampDecision_(currentValue, nextValue) {
+  var next = timeFromIso_(nextValue);
+  if (!next) return 'invalid';
+  var current = timeFromIso_(currentValue);
+  if (!current) return 'empty';
+  if (current === next) return 'noop';
+  return 'confirm';
+}
+
+/** DJI ログと入力中の値の競合を検出する（両方に入っていて違う項目だけ） */
+function detectDjiConflict_(form, log) {
+  var f = form || {};
+  var l = log || {};
+  var pairs = [
+    ['date', '飛行年月日'],
+    ['takeoffTime', '離陸時刻'],
+    ['landingTime', '着陸時刻'],
+    ['takeoffPlace', '離陸場所']
+  ];
+  var out = [];
+  pairs.forEach(function (pair) {
+    var current = String(f[pair[0]] || '').trim();
+    var incoming = String(l[pair[0]] || '').trim();
+    if (current && incoming && current !== incoming) {
+      out.push({ key: pair[0], label: pair[1], current: current, incoming: incoming });
+    }
+  });
+  return out;
+}
+
+/** 有効期限の状態: ok / soon（soonDays 以内） / expired / unknown */
+function expiryState_(validTo, today, soonDays) {
+  var end = String(validTo || '');
+  var base = String(today || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || !/^\d{4}-\d{2}-\d{2}$/.test(base)) return 'unknown';
+  if (end < base) return 'expired';
+  var limit = new Date(base + 'T00:00:00Z');
+  limit.setUTCDate(limit.getUTCDate() + (Number(soonDays) || 0));
+  return end <= limit.toISOString().slice(0, 10) ? 'soon' : 'ok';
+}
+
+/** 有効期限の状態を画面の色（ok / warn / danger / none）へ */
+function expiryTone_(validTo, today) {
+  var state = expiryState_(validTo, today, 30);
+  if (state === 'ok') return 'ok';
+  if (state === 'soon') return 'warn';
+  if (state === 'expired') return 'danger';
+  return 'none';
+}
+
+/** 電話番号から tel: リンクを作る（7桁未満・不明は空文字） */
+function telHref_(value) {
+  var found = /\+?\d[\d\s\-()]{6,}/.exec(String(value || ''));
+  if (!found) return '';
+  var digits = found[0].replace(/[^0-9+]/g, '');
+  if (digits.replace(/\D/g, '').length < 7) return '';
+  return 'tel:' + digits;
+}
+
+/** 適用マニュアルの表示名 */
+function manualTypeLabel_(manualType) {
+  var key = String(manualType || '').trim();
+  if (!key) return '未選択';
+  return mapDipsLabel('manualType', key) || key;
+}
+
+/** 現場携行ビューの行（純粋）。ctx = { flight, approval, drone, pilot, insurance, today } */
+function buildFieldViewRows_(ctx) {
+  var c = ctx || {};
+  var flight = c.flight || {};
+  var approval = c.approval || {};
+  var drone = c.drone || {};
+  var pilot = c.pilot || {};
+  var insurance = c.insurance || {};
+  var today = String(c.today || '');
+
+  var approvalNumber = String(flight.approvalNumber || approval.approvalNumber || '');
+  var approvalRange = (approval.validFrom || approval.validTo)
+    ? '有効期間 ' + (approval.validFrom || '—') + ' 〜 ' + (approval.validTo || '—')
+    : '';
+  var licenseNo = String(pilot.licenseNo || flight.licenseNo || '');
+  var licenseType = String(pilot.licenseType || '');
+  var licenseExpiry = String(pilot.licenseExpiry || '');
+  var registrationNo = String(drone.registrationNo || flight.registrationNo || '');
+  var registrationExpiry = String(drone.registrationExpiry || '');
+  var remoteId = drone.remoteIdConfigured === true;
+  var insuranceCompany = String(insurance.company || '');
+  var insurancePolicy = String(insurance.policyNo || '');
+  var insuranceFrom = String(insurance.validFrom || '');
+  var insuranceTo = String(insurance.validTo || '');
+  var emergencyContact = String(flight.emergencyContact || approval.emergencyContact || '');
+  var takeoffTime = timeFromIso_(flight.takeoffTime || flight.takeoffStampTime || '');
+  var landingTime = timeFromIso_(flight.landingTime || flight.landingStampTime || '');
+
+  return [
+    {
+      key: 'approval',
+      label: '承認番号',
+      value: approvalNumber || '未設定',
+      note: approvalNumber
+        ? (approvalRange || 'DIPS の承認番号をそのまま表示しています。')
+        : 'DIPS の承認番号を入力してください。',
+      tone: approvalNumber ? expiryTone_(approval.validTo, today) : 'warn'
+    },
+    {
+      key: 'manual',
+      label: '適用マニュアル',
+      value: manualTypeLabel_(flight.manualType),
+      note: flight.category ? '飛行区分 ' + flight.category : 'DIPS の承認で選択したマニュアルです。',
+      tone: flight.manualType ? 'none' : 'warn'
+    },
+    {
+      key: 'pilot',
+      label: '操縦者',
+      value: String(pilot.name || flight.pilotName || '未設定'),
+      note: licenseType ? '技能証明の種類 ' + licenseType : '操縦者を選択してください。',
+      tone: (pilot.name || flight.pilotName) ? 'none' : 'warn'
+    },
+    {
+      key: 'license',
+      label: '技能証明番号',
+      value: licenseNo || '未設定',
+      note: licenseExpiry
+        ? '有効期限 ' + licenseExpiry + (licenseType ? '（' + licenseType + '）' : '')
+        : '有効期限は未入力です。',
+      tone: licenseNo ? expiryTone_(licenseExpiry, today) : 'warn'
+    },
+    {
+      key: 'drone',
+      label: '機体・登録記号',
+      value: registrationNo || '未設定',
+      note: [
+        String(drone.modelName || flight.droneName || '機体未設定'),
+        'リモートID ' + (remoteId ? '設定済み' : '未設定（要確認）'),
+        registrationExpiry ? '登録の有効期限 ' + registrationExpiry : ''
+      ].filter(Boolean).join(' / '),
+      tone: registrationNo ? expiryTone_(registrationExpiry, today) : 'warn'
+    },
+    {
+      key: 'insurance',
+      label: '保険',
+      value: insuranceCompany ? insuranceCompany + (insurancePolicy ? ' ' + insurancePolicy : '') : '未設定',
+      note: insuranceCompany
+        ? '有効期間 ' + (insuranceFrom || '—') + ' 〜 ' + (insuranceTo || '—')
+        : '設定タブの保険を登録してください。',
+      tone: insuranceCompany ? expiryTone_(insuranceTo, today) : 'warn'
+    },
+    {
+      key: 'emergency',
+      label: '緊急連絡先',
+      value: emergencyContact || '未入力',
+      note: 'DIPS 計画情報の緊急連絡先です。端末内と現場携行ビューにだけ表示します。',
+      tone: emergencyContact ? 'none' : 'warn'
+    },
+    {
+      key: 'flight',
+      label: '飛行予定',
+      value: (String(flight.date || '').replace(/-/g, '/') || '日付未定') +
+        (flight.takeoffPlace ? ' ' + flight.takeoffPlace : ''),
+      note: flight.planName ? '計画名 ' + flight.planName : '',
+      tone: 'none'
+    },
+    {
+      key: 'stamps',
+      label: '離着陸（実績）',
+      value: (takeoffTime || '—') + ' 〜 ' + (landingTime || '—'),
+      note: formatStampStatus_(flight),
+      tone: 'none'
+    }
+  ];
+}
+
+/** 緊急時カードの初動手順（法的判断は操縦者に委ねる） */
+var EMERGENCY_STEPS = [
+  {
+    title: '1. 安全の確保',
+    text: '機体を停止させ、周囲の安全を確認します。負傷者や第三者の安全を最優先にしてください。'
+  },
+  {
+    title: '2. 救護・通報',
+    text: '負傷者がいるときは 119 番へ通報し、可能な範囲で応急処置を行います。事故・トラブルがあれば 110 番へ通報します。'
+  },
+  {
+    title: '3. 記録と連絡',
+    text: '発生日時・場所・機体・状況を記録します。操縦者・所有者・保険会社へ連絡し、保険証券の事故受付窓口へ連絡します。'
+  },
+  {
+    title: '4. 報告の要否は操縦者が判断',
+    text: '人の死傷や物件の損傷など、国交省への報告が必要かどうかは事故の内容によって変わります。判断に迷う場合は国土交通省の窓口へ確認してください。'
+  }
+];
+var EMERGENCY_DISCLAIMER = 'このカードは一般的な行動の目安です。法的な報告義務の有無など最終的な判断は操縦者が行い、必要に応じて国土交通省・警察・保険会社へ確認してください。';
+
 /* === DLOG_PURE_END === */
 
 
@@ -5184,10 +5548,17 @@ var state = {
     lastInfraAt: '',
     lastGeoAt: '',
     lastAiAt: '',
-    lastSaveAt: ''
+    lastSaveAt: '',
+    // v1.11.0: 離着陸のワンタップ打刻メタ（端末内のみ。BFF同期・backup PII の対象外）
+    stampMeta: { takeoffStampTime: '', takeoffStampAt: '', landingStampTime: '', landingStampAt: '' },
+    // v1.11.0: 打刻の上書き確認・DJI ログ競合確認の保留内容（保存対象外）
+    stampPending: null,
+    djiPending: null
   },
   editing: { droneId: '', pilotId: '', approvalId: '', insuranceId: '' },
   dips: { flightId: '', view: 'approval' },
+  // v1.11.0: 現場携行ビューで選択中の飛行記録
+  field: { flightId: '' },
   settings: { pilotId: '' }
 };
 
@@ -5721,6 +6092,11 @@ function mockFlightItems(db, filter) {
       planForm: row.planForm || '',
       // 段階C: 当日現場チェック（端末内のみ）
       fieldChecks: normalizeFieldChecks_(row.fieldChecks),
+      // v1.11.0: 離着陸の打刻メタ（端末内のみ）
+      takeoffStampTime: row.takeoffStampTime || '',
+      takeoffStampAt: row.takeoffStampAt || '',
+      landingStampTime: row.landingStampTime || '',
+      landingStampAt: row.landingStampAt || '',
       shape: normalizeDipsShape(row.shape),
       maxFlightMinutes: Number(row.maxFlightMinutes || 0),
       emergencyContact: row.emergencyContact || '',
@@ -5827,7 +6203,7 @@ function mockBootstrap(db) {
 
   return {
     ok: true,
-    version: '1.10.0-local',
+    version: '1.11.0-local',
     now: mockNow(),
     today: todayISO(),
     monthPrefix: month,
@@ -6185,6 +6561,8 @@ function mockSaveFlight(payload) {
     validTo: insuranceMaster.validTo || ''
   } : ((existing && existing.insuranceSnapshot) || null);
 
+  // v1.11.0: 離着陸の打刻メタ（既存の打刻を黙って消さない・端末内のみ。BFF同期bodyには追加しない）
+  var stampMeta = buildStampMeta_(existing, f);
   var safety = f.safetyEvent || {};
   var record = {
     flightId: existing ? existing.flightId : '',
@@ -6225,6 +6603,11 @@ function mockSaveFlight(payload) {
     coverage: normalizeCoverage(f.coverage || (existing && existing.coverage) || null),
     // 段階C: 当日現場チェック（端末内のみ。BFF同期bodyには追加しない）
     fieldChecks: normalizeFieldChecks_(f.fieldChecks || (existing && existing.fieldChecks) || {}),
+    // v1.11.0: 離着陸の打刻メタ（端末内のみ。BFF同期bodyには追加しない）
+    takeoffStampTime: stampMeta.takeoffStampTime,
+    takeoffStampAt: stampMeta.takeoffStampAt,
+    landingStampTime: stampMeta.landingStampTime,
+    landingStampAt: stampMeta.landingStampAt,
     // 段階B: DIPS 転記用の計画情報（端末内のみ。BFF同期bodyには追加しない）
     planName: String(f.planName || (existing && existing.planName) || ''),
     planForm: String(f.planForm || (existing && existing.planForm) || ''),
@@ -8456,6 +8839,8 @@ function buildPayload(status, flightId) {
   var safety = $('input[name="safety"]:checked');
   var inspections = [buildInspectionPayload('pre')];
   if (nextStatus === FLIGHT_STATUS.COMPLETED) inspections.push(buildInspectionPayload('post'));
+  // v1.11.0: 離着陸の打刻メタ（端末内のみ。BFF同期bodyには追加しない）
+  var stampMeta = normalizeStampMeta_(state.entry.stampMeta);
 
   return {
     flightId: flightId || '',
@@ -8479,7 +8864,12 @@ function buildPayload(status, flightId) {
         detail: $('#safety-detail').value.trim()
       },
       // 段階C: 当日現場チェック（4項目・未選択は validateFieldChecks_ でブロック）
-      fieldChecks: Object.assign({}, state.entry.fieldChecks || {})
+      fieldChecks: Object.assign({}, state.entry.fieldChecks || {}),
+      // v1.11.0: 離着陸の打刻メタ（端末内のみ。BFF同期bodyには追加しない）
+      takeoffStampTime: stampMeta.takeoffStampTime,
+      takeoffStampAt: stampMeta.takeoffStampAt,
+      landingStampTime: stampMeta.landingStampTime,
+      landingStampAt: stampMeta.landingStampAt
     },
     inspections: inspections
   };
@@ -8738,6 +9128,8 @@ function resetEntryAfterSave() {
   state.entry.preflightSavedAt = '';
   state.entry.category = null;
   stopRunAllFlow_();
+  // v1.11.0: 打刻メタ・保留中の確認は保存後に持ち越さない
+  resetStampState_();
 
   var clearZone = $('#clear-zone-toggle');
   if (clearZone) clearZone.checked = true;
@@ -8816,6 +9208,8 @@ function clearFlightForm() {
   state.entry.preflightSavedAt = '';
   state.entry.purpose = purposes[0] || '空撮';
   stopRunAllFlow_();
+  // v1.11.0: 打刻メタ・保留中の確認もクリアする
+  resetStampState_();
   // 進行中の取得・診断の応答を破棄する（クリア後に結果が戻ってこないようにする）
   state.entry.reqSeq = (state.entry.reqSeq || 0) + 1;
 
@@ -9117,6 +9511,11 @@ function resumeFlight(flightId) {
   // 段階C: 旧記録（fieldChecks なし）の再開は現場チェックの検証をスキップする
   state.entry.fieldChecks = normalizeFieldChecks_(f.fieldChecks);
   state.entry.legacyFieldChecks = !f.fieldChecks || !Object.keys(f.fieldChecks).length;
+  // v1.11.0: 打刻メタを復元する（既存の打刻に上書き確認を効かせるため）
+  state.entry.stampMeta = normalizeStampMeta_(f);
+  state.entry.stampPending = null;
+  state.entry.djiPending = null;
+  renderStampStatus_();
 
   $('#flight-date').value = f.date || todayISO();
   if (f.pilotId) $('#flight-pilot').value = f.pilotId;
@@ -10613,7 +11012,7 @@ function renderPeriodicList() {
  * モーダル操作
  * ========================================================================= */
 
-var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-delete-flight', 'modal-junk', 'modal-dips'];
+var MODAL_IDS = ['modal-drone', 'modal-pilot', 'modal-periodic', 'modal-help', 'modal-abort', 'modal-delete-flight', 'modal-junk', 'modal-dips', 'modal-field', 'modal-emergency', 'modal-stamp-confirm', 'modal-dji-conflict'];
 
 function openModal(id) {
   var el = document.getElementById(id);
@@ -10648,6 +11047,178 @@ function openHelp(section) {
   });
   var body = $('#modal-help .help-sheet-body');
   if (body) body.scrollTop = 0;
+}
+
+/* =========================================================================
+ * v1.11.0: 現場携行ビュー / 緊急時カード（端末内の入力値だけを表示する）
+ * ========================================================================= */
+
+var FIELD_VIEW_TONES = {
+  ok: 'bg-emerald-50 ring-emerald-200',
+  warn: 'bg-amber-50 ring-amber-200',
+  danger: 'bg-rose-50 ring-rose-200',
+  none: 'bg-white ring-slate-200'
+};
+
+/** ID でマスタを1件引く（無ければ空オブジェクト） */
+function fieldFindById_(list, key, value) {
+  var want = String(value || '');
+  if (!want) return {};
+  var hit = (list || []).filter(function (item) {
+    return item && String(item[key] || '') === want;
+  })[0];
+  return hit || {};
+}
+
+/** 現場携行ビュー・緊急時カードで使う文脈（記録＋関連マスタ＋今日） */
+function buildFieldViewContext_(flight) {
+  var f = flight || {};
+  var data = state.data || {};
+  return {
+    flight: f,
+    approval: fieldFindById_(data.approvals, 'approvalId', f.approvalId),
+    pilot: fieldFindById_(data.pilots, 'pilotId', f.pilotId),
+    drone: fieldFindById_(data.drones, 'droneId', f.droneId),
+    insurance: fieldFindById_(data.insurances, 'insuranceId', f.insuranceId),
+    today: todayISO()
+  };
+}
+
+/** 現場携行ビューの対象一覧（新しい順・flightId で重複排除・最大30件） */
+function fieldViewPool_() {
+  var data = state.data || {};
+  var all = (data.flights || []).concat(data.pendingFlights || []);
+  var seen = {};
+  var out = [];
+  all.forEach(function (f) {
+    if (!f || !f.flightId || seen[f.flightId]) return;
+    seen[f.flightId] = true;
+    out.push(f);
+  });
+  out.sort(function (a, b) {
+    var ak = String(a.date || '') + ' ' + String(a.createdAt || '');
+    var bk = String(b.date || '') + ' ' + String(b.createdAt || '');
+    return bk.localeCompare(ak);
+  });
+  return out.slice(0, 30);
+}
+
+/** 対象選択のラベル */
+function fieldViewOptionLabel_(flight) {
+  var f = flight || {};
+  var date = String(f.date || '').replace(/-/g, '/') || '日付なし';
+  var status = f.status === FLIGHT_STATUS.COMPLETED ? '完了'
+    : (f.status === FLIGHT_STATUS.CANCELLED ? '中止' : '飛行待機');
+  return date + ' ' + (f.takeoffPlace || '場所未定') + '（' + status + '）';
+}
+
+/** 現場携行ビューの1行を HTML にする */
+function fieldViewRowHtml_(row) {
+  var tone = FIELD_VIEW_TONES[row.tone] || FIELD_VIEW_TONES.none;
+  return '<div class="rounded-xl p-3 ring-1 ' + tone + '" data-field-row="' + esc(row.key) + '">' +
+    '<p class="text-xs font-bold tracking-wide text-slate-500">' + esc(row.label) + '</p>' +
+    '<p class="mt-0.5 break-words text-xl font-black leading-snug text-slate-900">' + esc(String(row.value || '—')) + '</p>' +
+    (row.note ? '<p class="mt-1 text-sm leading-relaxed text-slate-600">' + esc(row.note) + '</p>' : '') +
+    '</div>';
+}
+
+/** 現場携行ビュー本体を描画する（選択中の記録を state.field.flightId に覚える） */
+function renderFieldView_() {
+  var body = $('#field-view-body');
+  if (!body) return;
+  var select = $('#field-view-target');
+  var pool = fieldViewPool_();
+  var id = select ? select.value : '';
+  var flight = pool.filter(function (f) { return f.flightId === id; })[0] || null;
+  if (!flight) {
+    state.field.flightId = '';
+    body.innerHTML = '<p class="rounded-xl bg-slate-50 px-3 py-3 text-sm leading-relaxed text-slate-600">' +
+      '表示できる飛行記録がありません。フェーズ1・2で「飛行前点検を保存」すると、ここに承認番号・技能証明・保険を表示できます。</p>';
+    return;
+  }
+  state.field.flightId = flight.flightId;
+  var rows = buildFieldViewRows_(buildFieldViewContext_(flight));
+  body.innerHTML = rows.map(fieldViewRowHtml_).join('');
+}
+
+/** 現場携行ビューを開く（flightId 無指定なら直近の記録） */
+function openFieldView_(flightId) {
+  var pool = fieldViewPool_();
+  var select = $('#field-view-target');
+  if (select) {
+    select.innerHTML = pool.map(function (f) {
+      return '<option value="' + esc(f.flightId) + '">' + esc(fieldViewOptionLabel_(f)) + '</option>';
+    }).join('');
+    var want = String(flightId || state.entry.resumeFlightId || state.field.flightId || '');
+    var exists = pool.some(function (f) { return f.flightId === want; });
+    if (!exists) want = pool.length ? pool[0].flightId : '';
+    select.value = want;
+    select.disabled = !pool.length;
+  }
+  renderFieldView_();
+  openModal('modal-field');
+}
+
+/** 緊急時カードで使う記録（選択中 → 再開中のログ → 直近の順に探す） */
+function currentFieldFlightId_() {
+  var pool = fieldViewPool_();
+  var want = String(state.field.flightId || state.entry.resumeFlightId || '');
+  var hit = pool.filter(function (f) { return f.flightId === want; })[0];
+  if (hit) return hit.flightId;
+  return pool.length ? pool[0].flightId : '';
+}
+
+/** 緊急時カードを開く（緊急連絡先・tel リンク・初動手順） */
+function openEmergencyCard_(flightId) {
+  var pool = fieldViewPool_();
+  var id = String(flightId || currentFieldFlightId_());
+  var flight = pool.filter(function (f) { return f.flightId === id; })[0] || {};
+  var ctx = buildFieldViewContext_(flight);
+  var contact = String(flight.emergencyContact || ctx.approval.emergencyContact || '').trim();
+
+  var source = '';
+  if (flight.emergencyContact) {
+    source = '出典: 飛行記録 ' + String(flight.flightId || '') + ' の緊急連絡先';
+  } else if (ctx.approval.emergencyContact) {
+    source = '出典: 承認 ' + String(ctx.approval.approvalNumber || ctx.approval.approvalId || '') + ' の緊急連絡先';
+  } else {
+    source = '出典: 未入力（DIPS の計画情報で緊急連絡先を入力すると表示されます）';
+  }
+
+  var contactEl = $('#emergency-contact');
+  if (contactEl) contactEl.textContent = contact || '未入力';
+  var sourceEl = $('#emergency-source');
+  if (sourceEl) sourceEl.textContent = source;
+
+  var link = $('#emergency-contact-link');
+  if (link) {
+    var href = telHref_(contact);
+    if (href) {
+      link.setAttribute('href', href);
+      link.classList.remove('hidden');
+      link.classList.add('flex');
+      link.setAttribute('aria-label', '緊急連絡先 ' + contact + ' に電話をかける');
+    } else {
+      link.setAttribute('href', '#');
+      link.classList.add('hidden');
+      link.classList.remove('flex');
+    }
+  }
+
+  var steps = $('#emergency-steps');
+  if (steps) {
+    steps.innerHTML = EMERGENCY_STEPS.map(function (step) {
+      return '<li class="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">' +
+        '<p class="text-sm font-bold text-slate-900">' + esc(step.title) + '</p>' +
+        '<p class="mt-0.5 text-sm leading-relaxed text-slate-700">' + esc(step.text) + '</p>' +
+        '</li>';
+    }).join('');
+  }
+
+  var note = $('#emergency-disclaimer');
+  if (note) note.textContent = EMERGENCY_DISCLAIMER;
+
+  openModal('modal-emergency');
 }
 
 /**
@@ -10950,21 +11521,67 @@ function initialTab() {
  * - 貼り付け: 「35.681236, 139.767125」を検知して住所へ自動変換
  * ========================================================================= */
 
-/**
- * 現在時刻（JST）を時刻入力へ入れて飛行時間を再計算する。
- * @param {string} targetId 入力ID（#flight-takeoff-time / #flight-landing-time）
- * @param {string} label トースト用の名称
- */
-function stampNowTime(targetId, label) {
+/** 打刻日時（JST の YYYY-MM-DD HH:MM:SS）。取得できない端末では空文字 */
+function nowStampAt_() {
+  try {
+    var fmt = new Intl.DateTimeFormat('sv-SE', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    var text = fmt.format(new Date());
+    return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? text : '';
+  } catch (err) {
+    return '';
+  }
+}
+
+/** 打刻まわりの内部状態を初期化する（入力クリア・保存後リセットで使う） */
+function resetStampState_() {
+  state.entry.stampMeta = normalizeStampMeta_(null);
+  state.entry.stampPending = null;
+  state.entry.djiPending = null;
+  renderStampStatus_();
+}
+
+/** フェーズ3の打刻状況（#stamp-status）を描画する */
+function renderStampStatus_() {
+  var el = $('#stamp-status');
+  if (!el) return;
+  var meta = normalizeStampMeta_(state.entry.stampMeta);
+  var stamped = !!(meta.takeoffStampTime || meta.landingStampTime);
+  el.textContent = formatStampStatus_(meta);
+  el.classList.toggle('text-slate-600', !stamped);
+  el.classList.toggle('text-teal-700', stamped);
+}
+
+/** 打刻メタの1項目を更新する（field は 'takeoff' / 'landing'） */
+function setStampMeta_(field, time, at) {
+  var meta = normalizeStampMeta_(state.entry.stampMeta);
+  if (field === 'takeoff') {
+    meta.takeoffStampTime = time;
+    meta.takeoffStampAt = at;
+  } else {
+    meta.landingStampTime = time;
+    meta.landingStampAt = at;
+  }
+  state.entry.stampMeta = meta;
+  renderStampStatus_();
+}
+
+/** 打刻を実行する（時刻入力・飛行時間の再計算・下書き保存まで） */
+function applyStamp_(field, time, at) {
+  var targetId = field === 'takeoff' ? '#flight-takeoff-time' : '#flight-landing-time';
   var input = $(targetId);
   if (!input) return;
-  var value = nowTimeHM();
-  input.value = value;
+  var label = field === 'takeoff' ? '離陸' : '着陸';
+  input.value = time;
+  setStampMeta_(field, time, at);
 
   // ボタン操作は「いま測った時刻」なので、手入力済みの飛行時間より優先する
   state.entry.durationTouched = false;
   recalcDuration(true);
   clearFieldError(targetId);
+  scheduleDraftSave();
 
   var duration = $('#flight-duration').value;
   var note = '';
@@ -10973,7 +11590,49 @@ function stampNowTime(targetId, label) {
   } else if (duration === '0') {
     note = '（離陸と同時刻です）';
   }
-  toast(label + '時刻を ' + value + ' にセットしました' + note + '。', 'success');
+  toast(label + '時刻を ' + time + ' に打刻しました' + note + '。', 'success');
+}
+
+/**
+ * ワンタップ打刻の入口。すでに時刻が入っていれば上書き確認を出す。
+ * @param {string} field 'takeoff' または 'landing'
+ */
+function requestStamp_(field) {
+  var targetId = field === 'takeoff' ? '#flight-takeoff-time' : '#flight-landing-time';
+  var input = $(targetId);
+  if (!input) return;
+  var label = field === 'takeoff' ? '離陸' : '着陸';
+  var at = nowStampAt_();
+  var time = at ? at.slice(11, 16) : nowTimeHM();
+  var decision = stampDecision_(input.value, time);
+
+  if (decision === 'invalid') {
+    toast('現在時刻を取得できませんでした。時刻を手入力してください。', 'warn');
+    return;
+  }
+  if (decision === 'noop') {
+    toast(label + '時刻はすでに ' + time + ' です（同じ時刻のため更新しません）。', 'info');
+    return;
+  }
+  if (decision === 'confirm') {
+    state.entry.stampPending = { field: field, time: time, at: at };
+    var text = $('#stamp-confirm-text');
+    if (text) {
+      text.textContent = label + '時刻はすでに ' + input.value + ' が入っています。' + time + ' に上書きしますか？';
+    }
+    openModal('modal-stamp-confirm');
+    return;
+  }
+  applyStamp_(field, time, at);
+}
+
+/** 上書き確認の「打刻する」 */
+function confirmStamp_() {
+  var pending = state.entry.stampPending;
+  state.entry.stampPending = null;
+  closeModal('modal-stamp-confirm');
+  if (!pending) return;
+  applyStamp_(pending.field, pending.time, pending.at);
 }
 
 /** 1項目分のエラー表示だけを消す（id は '#flight-lat' 形式でも可） */
@@ -14409,6 +15068,56 @@ function applyDjiLogToForm(log) {
   toast('ログを読み込みました（' + t1 + '–' + t2 + ' / ' + fmtMin(minutes) + '）', 'success');
 }
 
+/** DJI ログと比較する現在のフォーム値 */
+function djiFormSnapshot_() {
+  return {
+    date: $('#flight-date').value,
+    takeoffTime: $('#flight-takeoff-time').value,
+    landingTime: $('#flight-landing-time').value,
+    takeoffPlace: $('#flight-takeoff-place').value
+  };
+}
+
+/** DJI ログとの競合を確認するモーダルを開く（入力中の値を黙って上書きしない） */
+function openDjiConflict_(conflicts, log) {
+  var list = conflicts || [];
+  var body = $('#dji-conflict-body');
+  if (body) {
+    body.innerHTML = list.map(function (c) {
+      return '<div class="rounded-xl bg-white p-3 ring-1 ring-amber-200" data-dji-conflict="' + esc(c.key) + '">' +
+        '<p class="text-xs font-bold tracking-wide text-slate-500">' + esc(c.label) + '</p>' +
+        '<p class="mt-1 text-sm text-slate-700">入力中: <span class="font-bold text-slate-900">' + esc(c.current) + '</span></p>' +
+        '<p class="text-sm text-slate-700">DJIログ: <span class="font-bold text-teal-700">' + esc(c.incoming) + '</span></p>' +
+        '</div>';
+    }).join('');
+  }
+  state.entry.djiPending = { conflicts: list.slice(), log: log || null };
+  openModal('modal-dji-conflict');
+}
+
+/** DJI 競合の選択: keep=入力中の値を残す / apply=ログの値で置き換える */
+function applyDjiConflictChoice_(choice) {
+  var pending = state.entry.djiPending;
+  state.entry.djiPending = null;
+  closeModal('modal-dji-conflict');
+  if (!pending || !pending.log) return;
+
+  if (choice === 'apply') {
+    // 時刻がログの値へ変わるので、打刻メタはログ適用側で作り直す
+    state.entry.stampMeta = normalizeStampMeta_(null);
+    renderStampStatus_();
+    applyDjiLogToForm(pending.log);
+    return;
+  }
+
+  var status = $('#dji-status');
+  if (status) {
+    status.textContent = '「' + (pending.log.fileName || 'DJI ログ') + '」の値は反映せず、入力中の値を残しました。';
+  }
+  toast('入力中の値を残しました（DJI ログの' + pending.conflicts.length + '件は反映していません）。', 'info');
+  scheduleDraftSave();
+}
+
 /** DJI ログの取り込み（FastAPI BFF へ送信） */
 function handleDjiFile(file) {
   if (!file) return Promise.resolve();
@@ -14417,6 +15126,16 @@ function handleDjiFile(file) {
   if (status) status.textContent = '「' + file.name + '」を解析しています…';
 
   return parseDjiLogViaBFF(file).then(function (log) {
+    // v1.11.0: 入力中の値と違う項目があれば、どちらを使うか確認する
+    var conflicts = detectDjiConflict_(djiFormSnapshot_(), log);
+    if (conflicts.length) {
+      if (status) {
+        status.textContent = '「' + (log.fileName || file.name) + '」と入力中の値が' +
+          conflicts.length + '件異なります。どちらを使うか選んでください。';
+      }
+      openDjiConflict_(conflicts, log);
+      return;
+    }
     applyDjiLogToForm(log);
   }).catch(function (err) {
     var message = err && err.message ? err.message : 'ログを読み込めませんでした。';
@@ -14908,11 +15627,29 @@ function bindEvents() {
     if (input) input.addEventListener('input', handleInfraCoordinateChange);
   });
   $('#btn-now-takeoff').addEventListener('click', function () {
-    stampNowTime('#flight-takeoff-time', '離陸');
+    requestStamp_('takeoff');
   });
   $('#btn-now-landing').addEventListener('click', function () {
-    stampNowTime('#flight-landing-time', '着陸');
+    requestStamp_('landing');
   });
+
+  // v1.11.0: 現場携行ビュー / 緊急時カード / 打刻の上書き確認 / DJI 競合確認
+  var openFieldBtn = $('#btn-open-field');
+  if (openFieldBtn) openFieldBtn.addEventListener('click', function () { openFieldView_(); });
+  var openEmergencyBtn = $('#btn-open-emergency');
+  if (openEmergencyBtn) openEmergencyBtn.addEventListener('click', function () { openEmergencyCard_(); });
+  var fieldEmergencyBtn = $('#btn-field-emergency');
+  if (fieldEmergencyBtn) fieldEmergencyBtn.addEventListener('click', function () {
+    openEmergencyCard_(state.field.flightId);
+  });
+  var fieldTarget = $('#field-view-target');
+  if (fieldTarget) fieldTarget.addEventListener('change', function () { renderFieldView_(); });
+  var stampConfirmBtn = $('#btn-stamp-confirm');
+  if (stampConfirmBtn) stampConfirmBtn.addEventListener('click', confirmStamp_);
+  var djiKeepBtn = $('#btn-dji-keep');
+  if (djiKeepBtn) djiKeepBtn.addEventListener('click', function () { applyDjiConflictChoice_('keep'); });
+  var djiApplyBtn = $('#btn-dji-apply');
+  if (djiApplyBtn) djiApplyBtn.addEventListener('click', function () { applyDjiConflictChoice_('apply'); });
 
   $('#dji-file').addEventListener('change', function () {
     handleDjiFile(this.files && this.files[0]);
@@ -15101,6 +15838,7 @@ function init() {
   renderInspectionItems('pre');
   renderInspectionItems('post');
   renderFieldChecks_();
+  renderStampStatus_();
 
   loadBootstrap().catch(function () {
     // エラーは loadBootstrap 内でトースト表示済み

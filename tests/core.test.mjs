@@ -111,7 +111,20 @@ const {
   addTombstone_,
   isTombstoned_,
   filterTombstonedFlights_,
-  filterTombstonedInspections_
+  filterTombstonedInspections_,
+  normalizeStampMeta_,
+  buildStampMeta_,
+  stampMetaEntries_,
+  formatStampStatus_,
+  stampDecision_,
+  detectDjiConflict_,
+  expiryState_,
+  expiryTone_,
+  telHref_,
+  manualTypeLabel_,
+  buildFieldViewRows_,
+  EMERGENCY_STEPS,
+  EMERGENCY_DISCLAIMER
 } = context;
 
 const ITEMS = ['機体全般', 'プロペラ', 'フレーム'];
@@ -1390,5 +1403,171 @@ test('filterTombstonedFlights_ / filterTombstonedInspections_: 削除済みだ�
 
   // tombstone が空なら素通し（コピーを返す）
   assert.deepEqual(plain(filterTombstonedFlights_('', flights).map((f) => f.flightId)), ['FLT-0001', 'FLT-0002', 'FLT-0003']);
+});
+
+/* ===== v1.11.0: 現場運用セット（打刻メタ・競合検出・携行ビュー・緊急時カード） ===== */
+
+test('normalizeStampMeta_: 4項目の文字列に揃え、壊れた値は空にする', () => {
+  const meta = plain(normalizeStampMeta_({
+    takeoffStampTime: '2026-12-27T08:05:00+09:00',
+    takeoffStampAt: '2026-12-27 08:05:03',
+    landingStampTime: '09:15',
+    landingStampAt: '2026-12-27 9:15'
+  }));
+  assert.deepEqual(meta, {
+    takeoffStampTime: '08:05',
+    landingStampTime: '09:15',
+    takeoffStampAt: '2026-12-27 08:05:03',
+    landingStampAt: ''
+  });
+  assert.deepEqual(plain(normalizeStampMeta_(null)), {
+    takeoffStampTime: '', landingStampTime: '', takeoffStampAt: '', landingStampAt: ''
+  });
+});
+
+test('buildStampMeta_: 空の入力では既存の打刻を残し、時刻が来たら組ごと差し替える', () => {
+  const existing = {
+    takeoffStampTime: '08:05', takeoffStampAt: '2026-12-27 08:05:03',
+    landingStampTime: '09:15', landingStampAt: '2026-12-27 09:15:40'
+  };
+  // 既存の打刻は、後から時刻が空の payload を保存しても消えない
+  const kept = plain(buildStampMeta_(existing, { takeoffStampTime: '', landingStampTime: '' }));
+  assert.equal(kept.takeoffStampTime, '08:05');
+  assert.equal(kept.landingStampAt, '2026-12-27 09:15:40');
+  // 新しい時刻が来たら打刻日時も一緒に入れ替える
+  const next = plain(buildStampMeta_(existing, { landingStampTime: '10:00', landingStampAt: '2026-12-27 10:00:01' }));
+  assert.equal(next.takeoffStampTime, '08:05');
+  assert.equal(next.landingStampTime, '10:00');
+  assert.equal(next.landingStampAt, '2026-12-27 10:00:01');
+});
+
+test('stampMetaEntries_ / formatStampStatus_: 未打刻・片側・両方の3状態', () => {
+  assert.equal(formatStampStatus_(null), '離着陸は未打刻です。');
+  assert.equal(plain(stampMetaEntries_(null)).length, 0);
+
+  const takeoffOnly = { takeoffStampTime: '08:05', takeoffStampAt: '2026-12-27 08:05:03' };
+  const entries = plain(stampMetaEntries_(takeoffOnly));
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].label, '離陸');
+  assert.equal(formatStampStatus_(takeoffOnly), '離陸 08:05（2026-12-27 08:05:03 打刻）');
+
+  const both = { takeoffStampTime: '08:05', landingStampTime: '09:15' };
+  assert.equal(formatStampStatus_(both), '離陸 08:05 / 着陸 09:15');
+});
+
+test('stampDecision_: 空=そのまま打刻 / 同じ時刻=noop / 違う時刻=confirm / 不正=invalid', () => {
+  assert.equal(stampDecision_('', '08:05'), 'empty');
+  assert.equal(stampDecision_('08:05', '08:05'), 'noop');
+  assert.equal(stampDecision_('08:05', '08:06'), 'confirm');
+  assert.equal(stampDecision_('08:05', ''), 'invalid');
+  assert.equal(stampDecision_('08:05', 'あと'), 'invalid');
+});
+
+test('detectDjiConflict_: 両方に入っていて違う項目だけを返す（同じ値・片側だけは競合にしない）', () => {
+  const form = {
+    date: '2026-12-27', takeoffTime: '08:05', landingTime: '09:15', takeoffPlace: 'A公園'
+  };
+  const same = detectDjiConflict_(form, Object.assign({}, form));
+  assert.equal(plain(same).length, 0);
+
+  const log = {
+    date: '2026-12-27', takeoffTime: '08:07', landingTime: '09:15', takeoffPlace: 'B河川敷'
+  };
+  const conflicts = plain(detectDjiConflict_(form, log));
+  assert.deepEqual(conflicts.map((c) => c.key), ['takeoffTime', 'takeoffPlace']);
+  assert.equal(conflicts[0].label, '離陸時刻');
+  assert.equal(conflicts[0].current, '08:05');
+  assert.equal(conflicts[0].incoming, '08:07');
+
+  // 入力側が空なら競合にしない（そのままログで埋められる）
+  assert.equal(plain(detectDjiConflict_({ date: '', takeoffTime: '' }, log)).length, 0);
+  // ログ側が空の項目も競合にしない
+  assert.equal(plain(detectDjiConflict_(form, { takeoffTime: '' })).length, 0);
+});
+
+test('expiryState_ / expiryTone_: 期限切れ・30日前から soon・日付不正は unknown', () => {
+  assert.equal(expiryState_('2026-12-31', '2026-12-27', 30), 'soon');
+  assert.equal(expiryState_('2027-03-31', '2026-12-27', 30), 'ok');
+  assert.equal(expiryState_('2026-12-26', '2026-12-27', 30), 'expired');
+  // 当日は期限内（期限切れにしない）
+  assert.equal(expiryState_('2026-12-27', '2026-12-27', 30), 'soon');
+  assert.equal(expiryState_('', '2026-12-27', 30), 'unknown');
+  assert.equal(expiryState_('2026-12-31', '', 30), 'unknown');
+
+  assert.equal(expiryTone_('2027-03-31', '2026-12-27'), 'ok');
+  assert.equal(expiryTone_('2026-12-31', '2026-12-27'), 'warn');
+  assert.equal(expiryTone_('2026-12-26', '2026-12-27'), 'danger');
+  assert.equal(expiryTone_('', '2026-12-27'), 'none');
+});
+
+test('telHref_: 7桁以上だけ tel: リンクにし、記号は落とす', () => {
+  assert.equal(telHref_('03-1234-5678'), 'tel:0312345678');
+  assert.equal(telHref_('090 1234 5678'), 'tel:09012345678');
+  assert.equal(telHref_('+81 90-1234-5678'), 'tel:+819012345678');
+  assert.equal(telHref_('12345'), '');
+  assert.equal(telHref_(''), '');
+  assert.equal(telHref_('未入力'), '');
+});
+
+test('manualTypeLabel_: 未選択と DIPS の表示名', () => {
+  assert.equal(manualTypeLabel_(''), '未選択');
+  assert.equal(manualTypeLabel_(null), '未選択');
+  assert.equal(manualTypeLabel_('01'), mapDipsLabel('manualType', '01'));
+  assert.equal(manualTypeLabel_('02'), mapDipsLabel('manualType', '02'));
+});
+
+test('buildFieldViewRows_: 記録とマスタから携行ビューの9行を作り、期限で色を変える', () => {
+  const rows = plain(buildFieldViewRows_({
+    flight: {
+      date: '2026-12-27',
+      takeoffPlace: 'A公園',
+      approvalNumber: 'APV-001',
+      manualType: '01',
+      category: 'カテゴリーⅠ',
+      takeoffStampTime: '08:05',
+      landingStampTime: '09:15',
+      emergencyContact: '090-1234-5678'
+    },
+    approval: { approvalNumber: 'APV-001', validFrom: '2026-12-01', validTo: '2026-12-31' },
+    pilot: { name: '山田太郎', licenseNo: 'LIC-001', licenseType: '一等', licenseExpiry: '2027-05-01' },
+    drone: { modelName: 'Mavic 3', registrationNo: 'JU1234567890', registrationExpiry: '2027-01-10', remoteIdConfigured: true },
+    insurance: { company: 'テスト保険', policyNo: 'POL-9', validFrom: '2026-01-01', validTo: '2026-12-30' },
+    today: '2026-12-27'
+  }));
+  assert.deepEqual(rows.map((r) => r.key),
+    ['approval', 'manual', 'pilot', 'license', 'drone', 'insurance', 'emergency', 'flight', 'stamps']);
+  const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+  assert.equal(byKey.approval.value, 'APV-001');
+  assert.equal(byKey.approval.tone, 'warn', '承認の有効期限が30日以内です');
+  assert.equal(byKey.pilot.value, '山田太郎');
+  assert.equal(byKey.license.value, 'LIC-001');
+  assert.equal(byKey.license.tone, 'ok');
+  assert.equal(byKey.drone.value, 'JU1234567890');
+  assert.equal(byKey.drone.tone, 'warn', '登録の有効期限が30日以内です');
+  assert.match(byKey.drone.note, /リモートID 設定済み/);
+  assert.equal(byKey.insurance.value, 'テスト保険 POL-9');
+  assert.equal(byKey.emergency.value, '090-1234-5678');
+  assert.equal(byKey.flight.value, '2026/12/27 A公園');
+  assert.equal(byKey.stamps.value, '08:05 〜 09:15');
+
+  // 何も無い記録は「未設定」で警告色（携行ビューが空欄に見えない）
+  const empty = plain(buildFieldViewRows_({ flight: {}, today: '2026-12-27' }));
+  const emptyByKey = Object.fromEntries(empty.map((r) => [r.key, r]));
+  assert.equal(empty.length, 9);
+  assert.equal(emptyByKey.approval.value, '未設定');
+  assert.equal(emptyByKey.approval.tone, 'warn');
+  assert.equal(emptyByKey.emergency.value, '未入力');
+  assert.equal(emptyByKey.emergency.tone, 'warn');
+  assert.equal(emptyByKey.manual.tone, 'warn');
+});
+
+test('EMERGENCY_STEPS / EMERGENCY_DISCLAIMER: 初動手順4件と、判断を断定しない注意書き', () => {
+  assert.equal(EMERGENCY_STEPS.length, 4);
+  EMERGENCY_STEPS.forEach((step) => {
+    assert.ok(step.title && step.text, '手順の見出しと本文が空です');
+  });
+  assert.ok(EMERGENCY_STEPS.some((s) => /119/.test(s.text) && /110/.test(s.text)), '通報先が入っていません');
+  assert.match(EMERGENCY_DISCLAIMER, /操縦者が行い/);
+  assert.ok(!/報告義務があります|必ず報告してください/.test(EMERGENCY_DISCLAIMER), '報告義務を断定しています');
 });
 

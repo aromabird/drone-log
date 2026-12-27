@@ -497,7 +497,85 @@ test('v1.10.0: ゴミデータ削除の導線・確認・tombstone を固定す�
   assert.match(JS, /return Promise\.resolve\(\{ ok: false, message: err\.message \}\)/);
   assert.match(JS, /var junkBackupBtn = \$\('#btn-junk-backup-save'\);/);
 
-  // フッターのバージョン表記を v1.10.0 に揃える
-  assert.match(HTML, /<span id="app-version">1\.10\.0<\/span>/);
-  assert.match(JS, /version: '1\.10\.0-local',/);
+  // フッターのバージョン表記（現在の版は v1.11.0 の契約テストで固定する）
+});
+
+test('v1.11.0: 現場運用セット（携行ビュー・緊急時カード・打刻・DJI 競合）を固定する', () => {
+  // 入口: ヘッダーの携行ビュー、フェーズ3の打刻状況と緊急時カード
+  assert.match(HTML, /<button type="button" id="btn-open-field"/);
+  assert.match(HTML, /<p id="stamp-status"/);
+  assert.match(HTML, /<button type="button" id="btn-open-emergency"/);
+  assert.match(HTML, /<p id="stamp-status" class="min-w-0 flex-1 text-sm font-semibold text-slate-600">離着陸は未打刻です。<\/p>/);
+
+  // 4つのモーダルと必須要素
+  assert.match(HTML, /<div id="modal-field"/);
+  assert.match(HTML, /<select id="field-view-target"/);
+  assert.match(HTML, /<div id="field-view-body"/);
+  assert.match(HTML, /<button type="button" id="btn-field-emergency"/);
+  assert.match(HTML, /<div id="modal-emergency"/);
+  assert.match(HTML, /<p id="emergency-contact"/);
+  assert.match(HTML, /<p id="emergency-source"/);
+  assert.match(HTML, /<a id="emergency-contact-link" href="#"/);
+  assert.match(HTML, /<ol id="emergency-steps"/);
+  assert.match(HTML, /<p id="emergency-disclaimer"/);
+  assert.match(HTML, /<div id="modal-stamp-confirm"/);
+  assert.match(HTML, /<p id="stamp-confirm-text"/);
+  assert.match(HTML, /<button type="button" id="btn-stamp-confirm"/);
+  assert.match(HTML, /<div id="modal-dji-conflict"/);
+  assert.match(HTML, /<div id="dji-conflict-body"/);
+  assert.match(HTML, /<button type="button" id="btn-dji-keep"/);
+  assert.match(HTML, /<button type="button" id="btn-dji-apply"/);
+  // 閉じる操作は data-close の共通処理に乗せる
+  assert.match(HTML, /data-close="modal-field"/);
+  assert.match(HTML, /data-close="modal-emergency"/);
+  assert.match(HTML, /data-close="modal-stamp-confirm"/);
+  // ヘルプに field-ops セクションがある
+  assert.match(HTML, /data-help-section="field-ops"/);
+  // MODAL_IDS に4つとも登録されている
+  assert.match(JS, /var MODAL_IDS = \[[^\]]*'modal-field', 'modal-emergency', 'modal-stamp-confirm', 'modal-dji-conflict'[^\]]*\];/);
+
+  // 打刻は requestStamp_ に一本化（旧 stampNowTime は使わない）
+  assert.ok(!/stampNowTime/.test(JS), '旧 stampNowTime が残っています');
+  assert.match(JS, /\$\('#btn-now-takeoff'\)\.addEventListener\('click', function \(\) \{\n    requestStamp_\('takeoff'\);/);
+  assert.match(JS, /\$\('#btn-now-landing'\)\.addEventListener\('click', function \(\) \{\n    requestStamp_\('landing'\);/);
+  assert.match(JS, /stampConfirmBtn\.addEventListener\('click', confirmStamp_\)/);
+  assert.match(JS, /djiKeepBtn\.addEventListener\('click', function \(\) \{ applyDjiConflictChoice_\('keep'\); \}\);/);
+  assert.match(JS, /djiApplyBtn\.addEventListener\('click', function \(\) \{ applyDjiConflictChoice_\('apply'\); \}\);/);
+  // DJI 取り込みは競合があれば確認し、無ければそのまま反映する
+  assert.match(JS, /var conflicts = detectDjiConflict_\(djiFormSnapshot_\(\), log\);/);
+  assert.match(JS, /if \(conflicts\.length\) \{[\s\S]{0,400}openDjiConflict_\(conflicts, log\);\n      return;/);
+
+  // 純粋ロジックは DLOG_PURE 内（DOM・ストレージ・通信に触らない）
+  const pure = HTML.match(/\/\* === DLOG_PURE_START === \*\/([\s\S]*?)\/\* === DLOG_PURE_END === \*\//);
+  assert.ok(pure, 'DLOG_PURE ブロックがありません');
+  ['function normalizeStampMeta_', 'function buildStampMeta_', 'function stampMetaEntries_',
+    'function formatStampStatus_', 'function stampDecision_', 'function detectDjiConflict_',
+    'function expiryState_', 'function expiryTone_', 'function telHref_', 'function manualTypeLabel_',
+    'function buildFieldViewRows_', 'var EMERGENCY_STEPS = [', 'var EMERGENCY_DISCLAIMER ='
+  ].forEach((name) => assert.ok(pure[1].includes(name), 'DLOG_PURE に ' + name + ' がありません'));
+
+  // PII を BFF 同期 body へ持ち込まない（携行ビューは端末内の入力値だけを表示する）
+  const syncBody = JS.match(/function buildFlightRecordSyncBody_\(item\) \{[\s\S]*?\n\}/);
+  assert.ok(syncBody, 'buildFlightRecordSyncBody_ がありません');
+  ['stampMeta', 'StampTime', 'StampAt', 'licenseNo', 'policyNo', 'emergencyContact'].forEach((key) => {
+    assert.ok(!syncBody[0].includes(key), '同期bodyに ' + key + ' が混ざっています');
+  });
+  // 下書きには打刻メタを入れない（携行ビュー/緊急時カードの表示は保存済み記録から作る）
+  const draft = JS.match(/function captureDraft\(\) \{[\s\S]*?\n\}/);
+  assert.ok(draft, 'captureDraft がありません');
+  assert.ok(!/stampMeta|StampTime/.test(draft[0]), '下書きに打刻メタが混ざっています');
+
+  // 打刻メタは保存・再開で持ち回り、保存後とクリア後は初期化する
+  assert.match(JS, /stampMeta: \{ takeoffStampTime: '', takeoffStampAt: '', landingStampTime: '', landingStampAt: '' \},/);
+  assert.equal((JS.match(/state\.entry\.stampMeta = normalizeStampMeta_\(null\);/g) || []).length, 2,
+    '打刻メタの初期化は保存直後とクリア後の2か所です');
+  assert.match(JS, /var stampMeta = buildStampMeta_\(existing, f\);/);
+  assert.match(JS, /var stampMeta = normalizeStampMeta_\(state\.entry\.stampMeta\);/);
+  assert.match(JS, /state\.entry\.stampMeta = normalizeStampMeta_\(f\);/);
+  assert.match(JS, /state\.entry\.category = null;\n  stopRunAllFlow_\(\);\n  \/\/ v1\.11\.0: 打刻メタ・保留中の確認は保存後に持ち越さない\n  resetStampState_\(\);/);
+  assert.match(JS, /\['takeoffStampTime', 'takeoffStampAt', 'landingStampTime', 'landingStampAt'\]\.forEach/);
+
+  // フッターのバージョン表記を v1.11.0 に揃える
+  assert.match(HTML, /<span id="app-version">1\.11\.0<\/span>/);
+  assert.match(JS, /version: '1\.11\.0-local',/);
 });
