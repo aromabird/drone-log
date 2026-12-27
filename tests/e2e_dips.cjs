@@ -334,7 +334,10 @@ async function main() {
     assert(notif.text.indexOf('10/30文字') !== -1, '計画名称の文字数カウントがありません');
     assert(notif.text.indexOf(flight1DateText + ' 09:00') !== -1,
       '日時が YYYY/MM/DD HH:MM ではありません: ' + flight1DateText + ' 09:00');
-    assert(notif.text.indexOf('半径: 100 m') !== -1, '形状の等幅テキストがありません');
+    // v1.12.0: 形状は「形状 / 中心 / 半径」など項目に分けて転記する（1項目にまとめない）
+    assert(notif.text.indexOf('半径') !== -1, '形状（半径）の項目名がありません');
+    assert(notif.copyValues.indexOf('100 m') !== -1, '半径の値がコピー対象になっていません');
+    assert(notif.copyValues.indexOf('円') !== -1, '形状の値がコピー対象になっていません');
     assert(notif.text.indexOf('POL-0001') !== -1, '保険証券番号がローカル表示されていません');
     assert(notif.text.indexOf('090-1111-2222') !== -1, '緊急連絡先がローカル表示されていません');
     assert(notif.copyValues.length > 0 && notif.blockCopies >= 5, 'コピー導線が不足しています');

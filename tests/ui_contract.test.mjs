@@ -326,8 +326,56 @@ test('段階B: DIPS 転記モーダル・警告・コピー役割・PII非送信
   assert.ok(!/licenseNo|policyNo|contact/.test(sync[0]), '同期bodyにPIIが混ざっています');
   assert.match(HTML, /この端末内だけ<\/strong>に保存し、BFF へは送信しません/);
 
-  // 地図作図UIは段階C（段階Bではテキスト最小版のみ）
-  assert.match(HTML, /地図上の作図UIは段階C/);
+  // 形状（作図結果）は端末内の飛行記録だけに置き、BFF 同期bodyには入れない
+  assert.ok(!/shape/.test(sync[0]), '同期bodyに shape が入っています（BFF 0.9.0 の FlightRecordPayload は shape を持たない）');
+  assert.ok(!/\.shape/.test(sync[0]), '同期bodyに .shape が入っています');
+});
+
+test('v1.12.0: 形状の地図作図UI（点＋半径・経路・多角形）の骨格を固定する', () => {
+  // 地図・重ね書き・頂点一覧・操作ボタンの要素が揃っている
+  ['dips-shape-map', 'dips-shape-map-tiles', 'dips-shape-overlay', 'dips-shape-vertex-list',
+    'dips-shape-vertex-count', 'dips-shape-center', 'dips-shape-center-field',
+    'dips-shape-zoom-in', 'dips-shape-zoom-out', 'dips-shape-zoom-level',
+    'dips-shape-recenter', 'dips-shape-gps', 'dips-shape-undo',
+    'dips-shape-map-note', 'dips-shape-map-empty', 'dips-shape-hint',
+    'dips-shape-to-approval'].forEach((id) => {
+    assert.ok(ID_SET.has(id), '#' + id + ' がありません');
+  });
+  assert.match(HTML, /形状・飛行範囲（地図で作図）/);
+  assert.ok(!/地図上の作図UIは段階C/.test(HTML), '段階Cのプレースホルダーが残っています');
+  assert.match(HTML, /<span[^>]*>国土地理院<\/span>/, '地図タイルの出典表示がありません');
+  assert.match(HTML, /id="dips-shape-map"[^>]*touch-none/, '地図のドラッグで画面がスクロールしてしまいます');
+
+  // 地図の操作は pointer イベント + 8px の閾値（タップ＝追加、ドラッグ＝移動）
+  assert.match(JS, /shapeMapEl\.addEventListener\('pointerdown', handleDipsShapePointerDown_\)/);
+  assert.match(JS, /shapeMapEl\.addEventListener\('pointermove', handleDipsShapePointerMove_\)/);
+  assert.match(JS, /\(Math\.abs\(dx\) \+ Math\.abs\(dy\)\) > 8/);
+  assert.match(JS, /function handleDipsShapeTap_\(x, y\)/);
+
+  // 作図の作業状態はメモリのみ（保存は飛行記録の shape へ、下書き・同期bodyには入れない）
+  assert.match(JS, /shapeDraft: null, shapeHistory: \[\], shapeSelected: -1, shapeDrag: null/);
+  assert.ok(!/serializeDraft[\s\S]{0,400}shapeDraft/.test(JS),
+    '作図中の下書きを自動保存の対象にしています');
+  assert.match(JS, /center: parseDipsVertices\(p\.centerText \|\| ''\)\[0\] \|\| null/);
+  assert.match(JS, /state\.dips\.shapeDraft = null;\n    state\.dips\.shapeFlightId = '';/,
+    '保存後に作図の下書きを作り直していません');
+
+  // タイルは既存の地理院タイル URL を使い回す（追加ライブラリなし）
+  assert.match(JS, /var DIPS_SHAPE_MAP_LAYER = 'pale';/);
+  assert.match(JS, /img\.src = envMapTileUrl\(layer, zoom, envMapWrapX\(tileX, zoom\), tileY\)/);
+  assert.match(JS, /setDipsShapeMapNote_\('地図タイルを取得できませんでした/);
+  assert.ok(!/html2canvas|leaflet|mapbox/i.test(JS.slice(JS.indexOf('function drawDipsShapeTiles_'), JS.indexOf('function writeDipsShapeInputs_'))),
+    '作図地図に外部ライブラリを持ち込んでいます');
+
+  // 承認の「面積・範囲」への転記はボタンを押したときだけ（確認ダイアログあり）
+  assert.match(JS, /function handleDipsShapeToApproval_/);
+  assert.match(JS, /window\.confirm\(\n    '承認 ' \+/);
+  assert.match(JS, /areaText: text,/);
+  assert.match(HTML, /作図結果を承認の「面積・範囲」へ転記/);
+
+  // 通報用サマリーは形状を項目に分ける（1項目にまとめない）
+  assert.ok(!/dipsItem_\('shape', /.test(JS), '形状が1項目のままです');
+  assert.match(JS, /\.concat\(buildDipsShapeItems_\(f\.shape\)\)/);
 });
 
 test('段階C-2a: DIPS 対応表の出典記録と公式表記の整合を固定する', () => {
@@ -575,7 +623,7 @@ test('v1.11.0: 現場運用セット（携行ビュー・緊急時カード・�
   assert.match(JS, /state\.entry\.category = null;\n  stopRunAllFlow_\(\);\n  \/\/ v1\.11\.0: 打刻メタ・保留中の確認は保存後に持ち越さない\n  resetStampState_\(\);/);
   assert.match(JS, /\['takeoffStampTime', 'takeoffStampAt', 'landingStampTime', 'landingStampAt'\]\.forEach/);
 
-  // フッターのバージョン表記を v1.11.0 に揃える
-  assert.match(HTML, /<span id="app-version">1\.11\.0<\/span>/);
-  assert.match(JS, /version: '1\.11\.0-local',/);
+  // フッターのバージョン表記を v1.12.0 に揃える
+  assert.match(HTML, /<span id="app-version">1\.12\.0<\/span>/);
+  assert.match(JS, /version: '1\.12\.0-local',/);
 });

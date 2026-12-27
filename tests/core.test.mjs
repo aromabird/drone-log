@@ -72,6 +72,18 @@ const {
   parseDipsVertices,
   normalizeDipsShape,
   buildDipsShapeText,
+  buildDipsShapeLine,
+  buildDipsShapeItems_,
+  buildDipsApprovalAreaText,
+  dipsShapeLngLatToPoint,
+  dipsShapePointToLngLat,
+  dipsShapeMetersPerPixel,
+  dipsShapeRadiusPx,
+  dipsShapePixelToLngLat,
+  dipsShapeRelativePixel,
+  DIPS_SHAPE_MAX_RADIUS_M,
+  DIPS_SHAPE_MAX_VERTICES,
+  DIPS_SHAPE_UNSET_TEXT,
   evaluateApprovalCoverage,
   isSpecificFlight,
   buildApprovalSummary,
@@ -840,7 +852,8 @@ test('countBusinessDaysBetween: 土日のみ除外し、過去は負値', () => 
 });
 
 test('normalizeDipsShape / buildDipsShapeText: 未設定と円・多角形を区別する', () => {
-  assert.equal(buildDipsShapeText(null), '未設定（段階Cの地図作図で設定できます）');
+  assert.equal(buildDipsShapeText(null), '未設定（地図で作図できます）');
+  assert.equal(DIPS_SHAPE_UNSET_TEXT, '未設定（地図で作図できます）');
   const circle = normalizeDipsShape({ type: 'circle', radiusM: '100' });
   assert.equal(circle.type, 'circle');
   assert.equal(circle.radiusM, 100);
@@ -849,6 +862,123 @@ test('normalizeDipsShape / buildDipsShapeText: 未設定と円・多角形を区
   assert.equal(normalizeDipsShape({ type: 'unknown' }).type, '');
   const polygon = normalizeDipsShape({ type: 'polygon', vertices: [{ lat: 35.1, lng: 139.2 }] });
   assert.match(buildDipsShapeText(polygon), /頂点（1点）/);
+});
+
+test('v1.12.0 形状: 円の中心・6桁丸め・半径と頂点の上限・旧データ互換', () => {
+  const circle = normalizeDipsShape({
+    type: 'circle', radiusM: 123.6,
+    center: { lat: 35.68123649, lng: 139.76712451 }
+  });
+  assert.deepEqual(plain(circle.center), { lat: 35.681236, lng: 139.767125 }, '中心は6桁に丸める');
+  assert.equal(circle.radiusM, 124, '半径は整数へ丸める');
+  assert.equal(normalizeDipsShape({ type: 'circle', radiusM: 99999 }).radiusM, DIPS_SHAPE_MAX_RADIUS_M,
+    '半径は上限 5000m に丸める');
+  assert.equal(normalizeDipsShape({ type: 'circle', radiusM: -5 }).radiusM, 0);
+  assert.equal(normalizeDipsShape({ type: 'circle', center: { lat: 120, lng: 139 } }).center, null,
+    '緯度の範囲外は中心にしない');
+  assert.equal(normalizeDipsShape({ type: 'polygon', center: { lat: 35.1, lng: 139.2 } }).center, null,
+    '多角形では中心を持たない');
+  assert.equal(normalizeDipsShape({ type: 'route', center: { lat: 35.1, lng: 139.2 } }).center, null,
+    '経路では中心を持たない');
+  assert.equal(normalizeDipsShape({ type: 'circle', radiusM: 100 }).center, null,
+    '旧データ（center なし）はそのまま読める');
+  assert.match(buildDipsShapeText(circle), /中心: 35\.681236, 139\.767125/);
+  assert.match(buildDipsShapeText(circle), /半径: 124 m/);
+
+  const many = [];
+  for (let i = 0; i < 50; i += 1) many.push({ lat: 35 + i * 0.001, lng: 139 + i * 0.001 });
+  const capped = normalizeDipsShape({ type: 'polygon', vertices: many });
+  assert.equal(capped.vertices.length, DIPS_SHAPE_MAX_VERTICES, '頂点は 40 点まで');
+  assert.equal(DIPS_SHAPE_MAX_VERTICES, 40);
+});
+
+test('v1.12.0 形状: buildDipsShapeLine と buildDipsShapeItems_ の項目分割・要確認', () => {
+  assert.equal(buildDipsShapeLine(null), '');
+  assert.equal(buildDipsShapeLine({ type: 'circle', radiusM: 100, center: { lat: 35.1, lng: 139.2 } }),
+    '円（中心 35.100000, 139.200000 / 半径 100 m）');
+  assert.equal(buildDipsShapeLine({ type: 'route', vertices: [{ lat: 35.1, lng: 139.2 }, { lat: 35.2, lng: 139.3 }] }),
+    '経路（線）（頂点 2点）');
+
+  const items = plain(buildDipsShapeItems_({
+    type: 'circle', radiusM: 100, center: { lat: 35.1, lng: 139.2 }, savedName: '圃場A'
+  }));
+  assert.deepEqual(items.map((i) => i.key), ['shapeType', 'shapeCenter', 'shapeRadius', 'shapeName']);
+  assert.equal(items[0].value, '円');
+  assert.equal(items[1].value, '35.100000, 139.200000');
+  assert.equal(items[2].label, '半径');
+  assert.equal(items[2].value, '100 m');
+  assert.equal(items[0].status, 'ok');
+
+  const short = plain(buildDipsShapeItems_({
+    type: 'polygon', vertices: [{ lat: 35.1, lng: 139.2 }, { lat: 35.2, lng: 139.3 }]
+  }));
+  const shortVertices = short.filter((i) => i.key === 'shapeVertices')[0];
+  assert.equal(shortVertices.status, 'review', '多角形3点未満は要確認');
+  assert.match(shortVertices.label, /2点：3点以上必要/);
+  assert.equal(shortVertices.value, '35.100000, 139.200000\n35.200000, 139.300000');
+
+  const route = plain(buildDipsShapeItems_({
+    type: 'route',
+    vertices: [{ lat: 35.1, lng: 139.2 }, { lat: 35.2, lng: 139.3 }],
+    routeText: '河川敷沿い'
+  }));
+  assert.equal(route.filter((i) => i.key === 'shapeVertices')[0].status, 'ok', '経路2点は要確認にしない');
+  assert.equal(route.filter((i) => i.key === 'shapeRouteText')[0].value, '河川敷沿い');
+
+  const unset = plain(buildDipsShapeItems_(null));
+  assert.deepEqual(unset.map((i) => i.key), ['shapeType']);
+  assert.equal(unset[0].status, 'empty');
+});
+
+test('v1.12.0 形状: 承認の「面積・範囲」へ転記する1行', () => {
+  assert.equal(buildDipsApprovalAreaText(null), '');
+  assert.equal(
+    buildDipsApprovalAreaText({
+      type: 'circle', radiusM: 100, center: { lat: 35.681236, lng: 139.767125 }, savedName: '圃場A'
+    }),
+    '圃場A / 円 中心 35.681236, 139.767125 半径 100m'
+  );
+  assert.equal(
+    buildDipsApprovalAreaText({ type: 'circle', center: { lat: 35.681236, lng: 139.767125 } }),
+    '円 中心 35.681236, 139.767125 半径 要確認',
+    '半径が未入力なら要確認と書く'
+  );
+  assert.equal(
+    buildDipsApprovalAreaText({
+      type: 'polygon',
+      vertices: [{ lat: 35.1, lng: 139.2 }, { lat: 35.2, lng: 139.3 }, { lat: 35.3, lng: 139.4 }]
+    }),
+    '多角形 3点: 35.100000,139.200000 / 35.200000,139.300000 / 35.300000,139.400000'
+  );
+  assert.equal(buildDipsApprovalAreaText({ type: 'route', vertices: [] }), '経路（線）（頂点 要確認）');
+});
+
+test('v1.12.0 形状: 地図の座標変換（往復・向き・距離・半径の画素）', () => {
+  const point = dipsShapeLngLatToPoint(35.681236, 139.767125, 16);
+  const back = plain(dipsShapePointToLngLat(point.x, point.y, 16));
+  assert.deepEqual(back, { lat: 35.681236, lng: 139.767125 }, 'タイル座標を経由して元の座標へ戻る');
+
+  const center = plain(dipsShapePixelToLngLat(35.681236, 139.767125, 16, 300, 220, 150, 110));
+  assert.deepEqual(center, { lat: 35.681236, lng: 139.767125 }, '地図の中心の画素は中心の座標');
+
+  const east = dipsShapePixelToLngLat(35.681236, 139.767125, 16, 300, 220, 150 + 256, 110);
+  assert.ok(east.lng > 139.767125, '右の画素は東（経度が大きい）');
+  assert.ok(Math.abs(east.lat - 35.681236) < 1e-5, '同じ高さなら緯度はほぼ変わらない');
+  const north = dipsShapePixelToLngLat(35.681236, 139.767125, 16, 300, 220, 150, 110 - 256);
+  assert.ok(north.lat > 35.681236, '上の画素は北（緯度が大きい）');
+
+  // z16・緯度35度の 1px は約 2.0m（156543.03 * cos(35°) / 2^16）
+  const mpp = dipsShapeMetersPerPixel(35, 16);
+  assert.ok(mpp > 1.8 && mpp < 2.2, 'm/px が想定外: ' + mpp);
+  assert.ok(Math.abs(dipsShapeRadiusPx(100, 35, 16) - 100 / mpp) < 1e-9);
+  assert.ok(Math.abs(dipsShapeRadiusPx(100, 35, 17) / dipsShapeRadiusPx(100, 35, 16) - 2) < 1e-9,
+    '1段拡大すると同じ半径は2倍の画素になる');
+  assert.equal(dipsShapeRadiusPx(0, 35, 16), 0);
+
+  const same = dipsShapeRelativePixel(35.681236, 139.767125, 16, 35.681236, 139.767125);
+  assert.ok(Math.abs(same.x) < 1e-9 && Math.abs(same.y) < 1e-9);
+  const shifted = dipsShapeRelativePixel(35.681236, 139.777125, 16, 35.681236, 139.767125);
+  assert.ok(shifted.x > 0, '東にある点は右（x が正）');
 });
 
 test('parseDipsVertices: 緯度経度の範囲外・不正行を捨てる', () => {
@@ -940,7 +1070,10 @@ test('buildNotificationSummary: 日時表記・30文字カウント・形状テ�
   const byKey = (key) => items.filter((i) => i.key === key)[0];
   assert.equal(byKey('dateTimeFrom').value, '2026/12/12 09:05');
   assert.equal(byKey('planNameCount').value, '10/30文字');
-  assert.match(byKey('shape').value, /半径: 100 m/);
+  assert.equal(byKey('shapeType').value, '円');
+  assert.equal(byKey('shapeRadius').value, '100 m');
+  assert.equal(byKey('shapeCenter').value, '');
+  assert.equal(byKey('shapeCenter').status, 'empty');
   assert.equal(byKey('remoteId').value, '設定済み');
   assert.equal(byKey('altitude').label, '飛行高度');
   assert.equal(byKey('speed').label, '飛行速度');
