@@ -423,7 +423,8 @@ drone-log/
 │   ├── e2e_dips.cjs            # 390x844 DIPS転記（警告・コピー・マスタ）E2E
 │   ├── e2e_junk_delete.cjs     # ゴミデータ削除（個別・まとめて・tombstone・復元）E2E
 │   ├── e2e_field_ops.cjs       # 現場運用セット（携行ビュー・緊急時カード・打刻・DJI競合）E2E
-│   └── e2e_shape_draw.cjs      # 390x844 形状の地図作図（円・多角形・経路・タイル失敗）E2E
+│   ├── e2e_shape_draw.cjs      # 390x844 形状の地図作図（円・多角形・経路・タイル失敗）E2E
+│   └── e2e_shape_editor.cjs    # 390x844 形状の全画面エディタ（地図/写真・目印・スライダー・回転）E2E
 └── README.md
 ```
 
